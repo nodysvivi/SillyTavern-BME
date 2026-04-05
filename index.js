@@ -1,5 +1,5 @@
-// ST-BME: Lối vào chính
-// Móc sự kiện, quản lý cài đặt, điều phối quy trình
+// ST-BME: 主入口
+// 事件钩子、设置管理、流程调度
 
 import {
   eventSource,
@@ -204,6 +204,7 @@ import {
   getStageNoticeTitle,
   hashRecallInput,
   isFreshRecallInputRecord,
+  isTrivialUserInput,
   normalizeRecallInputText,
   normalizeStageNoticeLevel,
   pushBatchStageArtifact,
@@ -222,7 +223,7 @@ import {
   validateVectorConfig,
 } from "./vector-index.js";
 
-// Mô-đun bảng điều khiển (tải động, ngăn chặn lỗi tải làm sập toàn bộ tiện ích mở rộng)
+// 操控面板模块（动态加载，防止加载失败崩溃整个扩展）
 let _panelModule = null;
 let _themesModule = null;
 
@@ -247,12 +248,12 @@ function triggerChatMetadataSave(
         const result = immediateSave.call(context);
         if (result && typeof result.catch === "function") {
           result.catch((error) => {
-            console.error("[ST-BME] Lưu siêu dữ liệu trò chuyện ngay lập tức thất bại:", error);
+            console.error("[ST-BME] 立即保存聊天元数据失败:", error);
           });
         }
         return "immediate";
       } catch (error) {
-        console.error("[ST-BME] Kích hoạt lưu siêu dữ liệu trò chuyện ngay lập tức thất bại:", error);
+        console.error("[ST-BME] 触发立即保存聊天元数据失败:", error);
       }
     }
   }
@@ -366,7 +367,7 @@ function readRuntimeDebugSnapshot() {
   );
 }
 
-// ==================== Cài đặt mặc định ====================
+// ==================== 默认设置 ====================
 
 const defaultSettings = {
   enabled: true,
@@ -374,21 +375,21 @@ const defaultSettings = {
   hideOldMessagesEnabled: false,
   hideOldMessagesKeepLastN: 12,
 
-  // Cài đặt trích xuất
-  extractEvery: 1, // Mỗi N mục assistant phản hồi trích xuất một lần
-  extractContextTurns: 2, // Số tầng ngữ cảnh bao gồm khi trích xuất
+  // 提取设置
+  extractEvery: 1, // 每 N 条 assistant 回复提取一次
+  extractContextTurns: 2, // 提取时包含的上下文楼层数
 
-  // Cài đặt gợi nhớ
+  // 召回设置
   recallEnabled: true,
   recallCardUserInputDisplayMode: "beautify_only",
-  recallTopK: 20, // Lọc trước vector Top-K
-  recallMaxNodes: 8, // LLM Số nút gợi nhớ tối đa
-  recallEnableLLM: true, // Có bật hay không LLM Gợi nhớ chính xác
-  recallEnableVectorPrefilter: true, // Có bật lọc trước vector hay không
-  recallEnableGraphDiffusion: true, // Có bật khuếch tán biểu đồ hay không
-  recallDiffusionTopK: 100, // Giới hạn ứng viên được giữ lại trong giai đoạn khuếch tán biểu đồ
-  recallLlmCandidatePool: 30, // Truyền cho LLM Kích thước nhóm ứng viên tinh chỉnh
-  recallLlmContextMessages: 4, // Truyền cho LLM Số tin nhắn phi hệ thống gần đây để tinh chỉnh
+  recallTopK: 20, // 向量预筛 Top-K
+  recallMaxNodes: 8, // LLM 召回最大节点数
+  recallEnableLLM: true, // 是否启用 LLM 精确召回
+  recallEnableVectorPrefilter: true, // 是否启用向量预筛
+  recallEnableGraphDiffusion: true, // 是否启用图扩散
+  recallDiffusionTopK: 100, // 图扩散阶段保留的候选上限
+  recallLlmCandidatePool: 30, // 传给 LLM 精排的候选池大小
+  recallLlmContextMessages: 4, // 传给 LLM 精排的最近非系统消息数
   recallEnableMultiIntent: true,
   recallMultiIntentMaxSegments: 4,
   recallEnableContextQueryBlend: true,
@@ -422,22 +423,22 @@ const defaultSettings = {
   injectUserPovMemory: true,
   injectObjectiveGlobalMemory: true,
 
-  // Cài đặt chèn vào
-  injectPosition: "atDepth", // Vị trí chèn vào
-  injectDepth: 9999, // IN_CHAT@Depth Độ sâu chèn, giá trị càng lớn càng ở phía trước
+  // 注入设置
+  injectPosition: "atDepth", // 注入位置
+  injectDepth: 9999, // IN_CHAT@Depth 注入深度，数值越大越靠前
   injectRole: 0, // 0=system, 1=user, 2=assistant
 
-  // Trọng số chấm điểm hỗn hợp
+  // 混合评分权重
   graphWeight: 0.6,
   vectorWeight: 0.3,
   importanceWeight: 0.1,
 
-  // Ký ức LLM（Để trống sẽ sử dụng lại mô hình Tavern hiện tại)
+  // 记忆 LLM（留空时复用当前酒馆模型）
   llmApiUrl: "",
   llmApiKey: "",
   llmModel: "",
 
-  // Embedding API Cấu hình
+  // Embedding API 配置
   embeddingApiUrl: "",
   embeddingApiKey: "",
   embeddingModel: "text-embedding-3-small",
@@ -448,9 +449,9 @@ const defaultSettings = {
   embeddingAutoSuffix: true,
 
   // Schema
-  nodeTypeSchema: null, // null Biểu thị sử dụng mặc định
+  nodeTypeSchema: null, // null 表示使用默认
 
-  // Prompt tùy chỉnh
+  // 自定义提示词
   extractPrompt: "",
   recallPrompt: "",
   consolidationPrompt: "",
@@ -460,49 +461,49 @@ const defaultSettings = {
   taskProfilesVersion: 3,
   taskProfiles: createDefaultTaskProfiles(),
 
-  // ====== v2 Cài đặt nâng cao ======
+  // ====== v2 增强设置 ======
 
-  // ③ Tích hợp ký ức (hợp nhất đối chiếu chính xác + Tiến hóa ký ức)
-  enableConsolidation: true, // Bật tích hợp ký ức
-  consolidationNeighborCount: 5, // Số lượng tìm kiếm lân cận
-  consolidationThreshold: 0.85, // Ngưỡng độ tương đồng xác định xung đột
+  // ③ 记忆整合（合并精确对照 + 记忆进化）
+  enableConsolidation: true, // 启用记忆整合
+  consolidationNeighborCount: 5, // 近邻搜索数量
+  consolidationThreshold: 0.85, // 冲突判定相似度阈值
 
-  // ⑨ Tóm tắt câu chuyện toàn cục
-  enableSynopsis: true, // Bật tóm tắt toàn cục
-  synopsisEveryN: 5, // Mỗi N lần trích xuất sau đó cập nhật tóm tắt
+  // ⑨ 全局故事概要
+  enableSynopsis: true, // 启用全局概要
+  synopsisEveryN: 5, // 每 N 次提取后更新概要
 
-  // ⑥ Lọc ranh giới nhận thức (P1）
-  enableVisibility: true, // Bật ranh giới nhận thức
-  // ⑦ Truy xuất chéo ký ức kép (P1）
-  enableCrossRecall: true, // Bật truy xuất chéo
+  // ⑥ 认知边界过滤（P1）
+  enableVisibility: true, // 启用认知边界
+  // ⑦ 双记忆交叉检索（P1）
+  enableCrossRecall: true, // 启用交叉检索
 
-  // ① Phân chia độ bất ngờ (P2）
-  enableSmartTrigger: false, // Bật phân chia độ bất ngờ
-  triggerPatterns: "", // Regex kích hoạt tùy chỉnh
-  smartTriggerThreshold: 2, // Ngưỡng kích hoạt nhẹ
+  // ① 惊奇度分割（P2）
+  enableSmartTrigger: false, // 启用惊奇度分割
+  triggerPatterns: "", // 自定义触发正则
+  smartTriggerThreshold: 2, // 轻量触发阈值
 
-  // ⑤ Chủ động lãng quên (P2）
-  enableSleepCycle: false, // Bật chủ động lãng quên
-  forgetThreshold: 0.5, // Ngưỡng giá trị giữ lại
-  sleepEveryN: 10, // Mỗi N lần trích xuất sau đó thực thi
+  // ⑤ 主动遗忘（P2）
+  enableSleepCycle: false, // 启用主动遗忘
+  forgetThreshold: 0.5, // 保留价值阈值
+  sleepEveryN: 10, // 每 N 次提取后执行
 
-  // ⑧ Xác suất kích hoạt gợi nhớ (P2）
-  enableProbRecall: false, // Bật xác suất kích hoạt
-  probRecallChance: 0.15, // Xác suất kích hoạt
+  // ⑧ 概率触发回忆（P2）
+  enableProbRecall: false, // 启用概率触发
+  probRecallChance: 0.15, // 触发概率
 
-  // ⑩ Mục phản tư (P2）
-  enableReflection: true, // Bật phản tư
-  reflectEveryN: 10, // Mỗi N lần trích xuất sau đó phản tư
+  // ⑩ 反思条目（P2）
+  enableReflection: true, // 启用反思
+  reflectEveryN: 10, // 每 N 次提取后反思
   consolidationAutoMinNewNodes: 2,
   enableAutoCompression: true,
   compressionEveryN: 10,
 
-  // UI Bảng điều khiển
+  // UI 面板
   noticeDisplayMode: "normal", // normal|compact
-  panelTheme: "crimson", // Chủ đề bảng điều khiển crimson|cyan|amber|violet
+  panelTheme: "crimson", // 面板主题 crimson|cyan|amber|violet
 };
 
-// ==================== Trạng thái ====================
+// ==================== 状态 ====================
 
 let currentGraph = null;
 let isExtracting = false;
@@ -510,9 +511,9 @@ let isRecalling = false;
 let activeRecallPromise = null;
 let recallRunSequence = 0;
 let lastInjectionContent = "";
-let lastExtractedItems = []; // Nút trích xuất gần đây (dùng để hiển thị trên bảng điều khiển)
-let lastRecalledItems = []; // Nút gợi nhớ gần đây (dùng để hiển thị trên bảng điều khiển)
-let extractionCount = 0; // v2: Bộ đếm số lần trích xuất (định kỳ kích hoạt tóm tắt/Lãng quên/phản tư)
+let lastExtractedItems = []; // 最近提取的节点（面板展示用）
+let lastRecalledItems = []; // 最近召回的节点（面板展示用）
+let extractionCount = 0; // v2: 提取次数计数器（定期触发概要/遗忘/反思）
 let serverSettingsSaveTimer = null;
 let isRecoveringHistory = false;
 let lastHistoryWarningAt = 0;
@@ -521,19 +522,21 @@ let lastExtractionWarningAt = 0;
 const LOCAL_VECTOR_TIMEOUT_MS = 300000;
 const STATUS_TOAST_THROTTLE_MS = 1500;
 const RECALL_INPUT_RECORD_TTL_MS = 60000;
+const TRIVIAL_GENERATION_SKIP_TTL_MS = 60000;
 const HISTORY_RECOVERY_SETTLE_MS = 80;
 const HISTORY_MUTATION_RETRY_DELAYS_MS = [80, 220, 500, 900];
 const GRAPH_LOAD_RETRY_DELAYS_MS = [120, 450, 1200, 2500];
 const AUTO_EXTRACTION_DEFER_RETRY_DELAYS_MS = [120, 320, 800, 1600, 2800];
-let runtimeStatus = createUiStatus("Chờ lệnh", "Đã sẵn sàng", "idle");
-let lastExtractionStatus = createUiStatus("Chờ lệnh", "Chưa thực thi trích xuất", "idle");
-let lastVectorStatus = createUiStatus("Chờ lệnh", "Chưa thực thi nhiệm vụ vector", "idle");
-let lastRecallStatus = createUiStatus("Chờ lệnh", "Chưa thực thi gợi nhớ", "idle");
+let runtimeStatus = createUiStatus("待命", "准备就绪", "idle");
+let lastExtractionStatus = createUiStatus("待命", "尚未执行提取", "idle");
+let lastVectorStatus = createUiStatus("待命", "尚未执行向量任务", "idle");
+let lastRecallStatus = createUiStatus("待命", "尚未执行召回", "idle");
 let graphPersistenceState = createGraphPersistenceState();
 const lastStatusToastAt = {};
 let pendingRecallSendIntent = createRecallInputRecord();
 let lastRecallSentUserMessage = createRecallInputRecord();
 let pendingHostGenerationInputSnapshot = createRecallInputRecord();
+let currentGenerationTrivialSkip = null;
 let coreEventBindingState = {
   registered: false,
   cleanups: [],
@@ -738,14 +741,14 @@ function hasReadableRuntimeGraphForRecall(chatId = getCurrentChatId()) {
     currentGraph.historyState.chatId,
   );
 
-  // chatId Xác minh khớp: Nếu có cả hai, phải nhất quán
+  // chatId 匹配验证：如果两者都有，必须一致
   if (activeChatId && runtimeChatId) {
     return runtimeChatId === activeChatId;
   }
 
-  // Dự phòng:chatId Không khả dụng (ST Môi trường tiện ích mở rộng có thể không lấy được chatId），
-  // Nhưng currentGraph Cấu trúc hoàn chỉnh và có dữ liệu nút → Cho phép gợi nhớ.
-  // Điều này tương ứng với việc người dùng có thể ở UI nhìn thấy biểu đồ nhưng getCurrentChatId() trường hợp trả về kết quả trống.
+  // 兜底：chatId 不可用（ST 插件环境可能无法获取 chatId），
+  // 但 currentGraph 结构完整且有节点数据 → 允许召回。
+  // 这对应用户能在 UI 看到图谱但 getCurrentChatId() 返回空的场景。
   return currentGraph.nodes.length > 0 || currentGraph.edges.length > 0;
 }
 
@@ -757,10 +760,10 @@ function isGraphReadableForRecall(
     return true;
   }
 
-  // Khi loadState không ở trạng thái có thể đọc bình thường (ví dụ NO_CHAT、LOADING），
-  // vẫn kiểm tra cấu trúc thực tế của biểu đồ khi chạy. Máy trạng thái lưu trữ có thể bị mất đồng bộ
-  // （Ví dụ getCurrentChatId Trong một số ST môi trường trả về kết quả trống dẫn đến loadState mắc kẹt ở NO_CHAT），
-  // Nhưng currentGraph đã thông qua đường dẫn khác (IndexedDB probe / metadata fallback）tải dữ liệu.
+  // 当 loadState 不在正常可读状态时（如 NO_CHAT、LOADING），
+  // 仍检查运行时图谱的实际结构。持久化状态机可能失同步
+  // （如 getCurrentChatId 在某些 ST 环境下返回空导致 loadState 卡在 NO_CHAT），
+  // 但 currentGraph 已经通过其他路径（IndexedDB probe / metadata fallback）加载了数据。
   return hasReadableRuntimeGraphForRecall(chatId);
 }
 
@@ -769,36 +772,36 @@ function createGraphLoadUiStatus() {
   const chatId = graphPersistenceState.chatId || getCurrentChatId();
   switch (state) {
     case GRAPH_LOAD_STATES.NO_CHAT:
-      return createUiStatus("Chờ lệnh", "Hiện chưa vào trò chuyện", "idle");
+      return createUiStatus("待命", "当前尚未进入聊天", "idle");
     case GRAPH_LOAD_STATES.LOADING:
       return createUiStatus(
-        "Đang tải biểu đồ",
+        "图谱加载中",
         chatId
-          ? `Đang đọc trò chuyện ${chatId} của IndexedDB Biểu đồ`
-          : "Đang chờ ngữ cảnh trò chuyện chuẩn bị hoàn tất",
+          ? `正在读取聊天 ${chatId} 的 IndexedDB 图谱`
+          : "正在等待聊天上下文准备完成",
         "running",
       );
     case GRAPH_LOAD_STATES.SHADOW_RESTORED:
       return createUiStatus(
-        "Khôi phục biểu đồ tạm thời",
-        "Đã khôi phục tạm thời từ phiên này, đang chờ siêu dữ liệu trò chuyện chính thức",
+        "图谱临时恢复",
+        "已从本次会话临时恢复，正在等待正式聊天元数据",
         "warning",
       );
     case GRAPH_LOAD_STATES.EMPTY_CONFIRMED:
       return createUiStatus(
-        "Biểu đồ chờ lệnh",
-        chatId ? "Trò chuyện hiện tại chưa có biểu đồ" : "Hiện chưa vào trò chuyện",
+        "图谱待命",
+        chatId ? "当前聊天还没有图谱" : "当前尚未进入聊天",
         "idle",
       );
     case GRAPH_LOAD_STATES.BLOCKED:
       return createUiStatus(
-        "Tải biểu đồ bị cản trở",
-        "Biểu đồ hiện tại chưa hoàn thành IndexedDB Khởi tạo",
+        "图谱加载受阻",
+        "当前图谱尚未完成 IndexedDB 初始化",
         "warning",
       );
     case GRAPH_LOAD_STATES.LOADED:
     default:
-      return createUiStatus("Chờ lệnh", "Đã tải biểu đồ trò chuyện, chờ nhiệm vụ tiếp theo", "idle");
+      return createUiStatus("待命", "已加载聊天图谱，等待下一次任务", "idle");
   }
 }
 
@@ -816,32 +819,32 @@ function getPanelRuntimeStatus() {
   return runtimeStatus;
 }
 
-function getGraphMutationBlockReason(operationLabel = "Thao tác hiện tại") {
+function getGraphMutationBlockReason(operationLabel = "当前操作") {
   const loadState = graphPersistenceState.loadState;
   if (!getCurrentChatId()) {
-    return `${operationLabel}Đã tạm dừng: Hiện tại chưa vào cuộc trò chuyện.`;
+    return `${operationLabel}已暂停：当前尚未进入聊天。`;
   }
 
   if (graphPersistenceState.dbReady || isGraphLoadStateDbReady(loadState)) {
-    return `${operationLabel}Tạm thời không khả dụng.`;
+    return `${operationLabel}暂不可用。`;
   }
 
   switch (graphPersistenceState.loadState) {
     case GRAPH_LOAD_STATES.LOADING:
-      return `${operationLabel}Đã tạm dừng: Đang tải IndexedDB Biểu đồ.`;
+      return `${operationLabel}已暂停：正在加载 IndexedDB 图谱。`;
     case GRAPH_LOAD_STATES.SHADOW_RESTORED:
-      return `${operationLabel}Đã tạm dừng: Biểu đồ hiện tại vẫn đang ở trạng thái khôi phục cũ, vui lòng chờ IndexedDB Khởi tạo hoàn tất.`;
+      return `${operationLabel}已暂停：当前图谱仍处于旧恢复状态，请等待 IndexedDB 初始化完成。`;
     case GRAPH_LOAD_STATES.BLOCKED:
-      return `${operationLabel}Đã tạm dừng:IndexedDB Khởi tạo bị cản trở, vui lòng thử lại sau.`;
+      return `${operationLabel}已暂停：IndexedDB 初始化受阻，请稍后重试。`;
     case GRAPH_LOAD_STATES.NO_CHAT:
-      return `${operationLabel}Đã tạm dừng: Hiện tại chưa vào cuộc trò chuyện.`;
+      return `${operationLabel}已暂停：当前尚未进入聊天。`;
     default:
-      return `${operationLabel}Đã tạm dừng: Biểu đồ chưa hoàn tất khởi tạo.`;
+      return `${operationLabel}已暂停：图谱尚未完成初始化。`;
   }
 }
 
 function ensureGraphMutationReady(
-  operationLabel = "Thao tác hiện tại",
+  operationLabel = "当前操作",
   { notify = true } = {},
 ) {
   if (graphPersistenceState.dbReady || isGraphLoadStateDbReady()) return true;
@@ -900,7 +903,7 @@ function applyGraphLoadState(
   }
 }
 
-function createAbortError(message = "Thao tác đã chấm dứt") {
+function createAbortError(message = "操作已终止") {
   const error = new Error(message);
   error.name = "AbortError";
   return error;
@@ -910,7 +913,7 @@ function isAbortError(error) {
   return error?.name === "AbortError";
 }
 
-function throwIfAborted(signal, message = "Thao tác đã chấm dứt") {
+function throwIfAborted(signal, message = "操作已终止") {
   if (signal?.aborted) {
     throw signal.reason instanceof Error
       ? signal.reason
@@ -923,7 +926,7 @@ function assertRecoveryChatStillActive(expectedChatId, label = "") {
   const currentId = getCurrentChatId();
   if (currentId && currentId !== expectedChatId) {
     throw createAbortError(
-      `Khôi phục lịch sử đã chấm dứt: Trò chuyện đã từ ${expectedChatId} chuyển sang ${currentId}${label ? ` (${label})` : ""}`,
+      `历史恢复已终止：聊天已从 ${expectedChatId} 切换到 ${currentId}${label ? ` (${label})` : ""}`,
     );
   }
 }
@@ -931,15 +934,15 @@ function assertRecoveryChatStillActive(expectedChatId, label = "") {
 function getStageAbortLabel(stage) {
   switch (stage) {
     case "extraction":
-      return "Trích xuất";
+      return "提取";
     case "vector":
-      return "Vector";
+      return "向量";
     case "recall":
-      return "Gợi nhớ";
+      return "召回";
     case "history":
-      return "Khôi phục lịch sử";
+      return "历史恢复";
     default:
-      return "Quy trình hiện tại";
+      return "当前流程";
   }
 }
 
@@ -975,11 +978,11 @@ function findAbortableStageForNotice(stage) {
 function abortStage(stage) {
   const controller = stageAbortControllers[stage];
   if (!controller || controller.signal.aborted) return false;
-  controller.abort(createAbortError(`${getStageAbortLabel(stage)}Đã chấm dứt`));
+  controller.abort(createAbortError(`${getStageAbortLabel(stage)}已终止`));
   return true;
 }
 
-function abortRecallStageWithReason(reason = "Gợi nhớ đã chấm dứt") {
+function abortRecallStageWithReason(reason = "召回已终止") {
   const controller = stageAbortControllers.recall;
   if (!controller || controller.signal.aborted) return false;
   controller.abort(createAbortError(reason));
@@ -1016,7 +1019,7 @@ function buildAbortStageAction(stage) {
   if (!abortStageName) return undefined;
 
   return {
-    label: `Chấm dứt${getStageAbortLabel(abortStageName)}`,
+    label: `终止${getStageAbortLabel(abortStageName)}`,
     kind: "danger",
     onClick: () => {
       abortStage(abortStageName);
@@ -1246,9 +1249,9 @@ function restoreRecallUiStateFromPersistence(chat = getContext()?.chat) {
 }
 
 function clearRecallInputTracking() {
-  pendingRecallSendIntent = createRecallInputRecord();
+  clearPendingRecallSendIntent();
   lastRecallSentUserMessage = createRecallInputRecord();
-  pendingHostGenerationInputSnapshot = createRecallInputRecord();
+  clearPendingHostGenerationInputSnapshot();
   if (typeof recordMessageTraceSnapshot === "function") {
     recordMessageTraceSnapshot({
       lastSentUserMessage: null,
@@ -1281,7 +1284,7 @@ function clearCoreEventBindingState() {
     try {
       cleanup?.();
     } catch (error) {
-      console.warn("[ST-BME] Dọn dẹp liên kết sự kiện cốt lõi thất bại:", error);
+      console.warn("[ST-BME] 清理核心事件绑定失败:", error);
     }
   }
   coreEventBindingState = {
@@ -1328,6 +1331,91 @@ function consumeHostGenerationInputSnapshot(options = {}) {
 
 function getPendingHostGenerationInputSnapshot() {
   return pendingHostGenerationInputSnapshot;
+}
+
+function clearPendingRecallSendIntent() {
+  pendingRecallSendIntent = createRecallInputRecord();
+  return pendingRecallSendIntent;
+}
+
+function clearPendingHostGenerationInputSnapshot() {
+  pendingHostGenerationInputSnapshot = createRecallInputRecord();
+  return pendingHostGenerationInputSnapshot;
+}
+
+function getCurrentGenerationTrivialSkip(
+  chatId = getCurrentChatId(),
+  now = Date.now(),
+) {
+  if (!currentGenerationTrivialSkip) return null;
+
+  const setAtMs = Number(currentGenerationTrivialSkip.setAtMs) || 0;
+  if (
+    !setAtMs ||
+    now - setAtMs > TRIVIAL_GENERATION_SKIP_TTL_MS
+  ) {
+    currentGenerationTrivialSkip = null;
+    return null;
+  }
+
+  const normalizedChatId = normalizeChatIdCandidate(chatId);
+  const activeChatId = normalizeChatIdCandidate(
+    currentGenerationTrivialSkip.chatId,
+  );
+  if (normalizedChatId && activeChatId && normalizedChatId !== activeChatId) {
+    return null;
+  }
+
+  return currentGenerationTrivialSkip;
+}
+
+function markCurrentGenerationTrivialSkip({
+  reason = "",
+  chatId = getCurrentChatId(),
+  chatLength = 0,
+} = {}) {
+  currentGenerationTrivialSkip = {
+    chatId: normalizeChatIdCandidate(chatId),
+    setAtMs: Date.now(),
+    reason: String(reason || ""),
+    generationStartMinChatIndex: Math.max(
+      0,
+      Math.floor(Number(chatLength) || 0),
+    ),
+  };
+  return currentGenerationTrivialSkip;
+}
+
+function clearCurrentGenerationTrivialSkip(_reason = "") {
+  const previous = currentGenerationTrivialSkip;
+  currentGenerationTrivialSkip = null;
+  return previous;
+}
+
+function consumeCurrentGenerationTrivialSkip(
+  targetMessageIndex,
+  chatId = getCurrentChatId(),
+  now = Date.now(),
+) {
+  const activeSkip = getCurrentGenerationTrivialSkip(chatId, now);
+  if (!activeSkip) return false;
+
+  const normalizedTargetIndex = Number.isFinite(Number(targetMessageIndex))
+    ? Math.floor(Number(targetMessageIndex))
+    : null;
+  if (!Number.isFinite(normalizedTargetIndex)) {
+    return false;
+  }
+
+  if (
+    normalizedTargetIndex <
+    Math.max(0, Math.floor(Number(activeSkip.generationStartMinChatIndex) || 0))
+  ) {
+    return false;
+  }
+
+  currentGenerationTrivialSkip = null;
+  return true;
 }
 
 function recordRecallSendIntent(text, source = "dom-intent") {
@@ -1383,11 +1471,11 @@ function recordRecallSentUserMessage(messageId, text, source = "message-sent") {
     });
   }
 
-  // Chú ý: Không còn ở MESSAGE_SENT giai đoạn xóa trống pendingRecallSendIntent /
+  // 注意：不再在 MESSAGE_SENT 阶段清空 pendingRecallSendIntent /
   // pendingHostGenerationInputSnapshot / transactions。
-  // Những dữ liệu này ở GENERATION_AFTER_COMMANDS được tiêu thụ trong;MESSAGE_SENT trước
-  // GENERATION_AFTER_COMMANDS kích hoạt, xóa trống sớm sẽ khiến gợi nhớ không lấy được đầu vào của người dùng.
-  // Sự tiêu thụ thực sự xảy ra ở recall sau khi thực thi (runRecallController bên trong).
+  // 这些数据在 GENERATION_AFTER_COMMANDS 中被消费；MESSAGE_SENT 先于
+  // GENERATION_AFTER_COMMANDS 触发，提前清空会导致召回拿不到用户输入。
+  // 真正的消费发生在 recall 执行后（runRecallController 内部）。
 
   return lastRecallSentUserMessage;
 }
@@ -1513,10 +1601,10 @@ function resolveRecallPersistenceTargetUserMessageIndex(
     }
   }
 
-  // Trong giai đoạn tạo bình thường,ST có thể viết lại văn bản người dùng trước khi thực sự gửi
-  // （mở rộng lệnh, hiển thị đóng gói, trợ lý UI xử lý v.v.), dẫn đến hash đã không thể khớp chính xác.
-  // Lúc này vẫn nên ưu tiên liên kết lại với“mới nhất hiện tại user Tầng”，nếu không bản ghi gợi nhớ mặc dù đã được tạo,
-  // Nhưng Recall Card sẽ biến mất vì không tìm thấy tầng mục tiêu.
+  // 正常生成阶段里，ST 可能会在真正发送前改写用户文本
+  // （命令展开、包装显示、助手 UI 处理等），导致 hash 已无法精确匹配。
+  // 这时仍应优先回绑到“当前最新 user 楼层”，否则召回记录虽然生成了，
+  // 但 Recall Card 会因为找不到目标楼层而消失。
   if (
     normalizedGenerationType === "normal" &&
     Number.isFinite(latestUserIndex) &&
@@ -1570,7 +1658,7 @@ function persistRecallInjectionRecord({
   );
 
   if (!Number.isFinite(resolvedTargetIndex)) {
-    debugPersistedRecallPersistence("Mục tiêu user Phân tích cú pháp tầng thất bại", {
+    debugPersistedRecallPersistence("目标 user 楼层解析失败", {
       generationType,
       explicitTargetUserMessageIndex: recallInput?.targetUserMessageIndex,
       lastSentUserMessageId: lastRecallSentUserMessage?.messageId,
@@ -1580,7 +1668,7 @@ function persistRecallInjectionRecord({
   }
 
   if (!chat[resolvedTargetIndex]?.is_user) {
-    debugPersistedRecallPersistence("Tầng mục tiêu không phải là user tin nhắn, bỏ qua lưu trữ liên tục", {
+    debugPersistedRecallPersistence("目标楼层不是 user 消息，跳过持久化", {
       targetUserMessageIndex: resolvedTargetIndex,
       messageKeys: Object.keys(chat[resolvedTargetIndex] || {}),
     });
@@ -1600,7 +1688,7 @@ function persistRecallInjectionRecord({
     readPersistedRecallFromUserMessage(chat, resolvedTargetIndex),
   );
   if (!String(record?.injectionText || "").trim()) {
-    debugPersistedRecallPersistence("Không hợp lệ injectionText，Bỏ qua lưu trữ cố định", {
+    debugPersistedRecallPersistence("无有效 injectionText，跳过持久化", {
       targetUserMessageIndex: resolvedTargetIndex,
       selectedNodeCount: Array.isArray(result?.selectedNodeIds)
         ? result.selectedNodeIds.length
@@ -1609,7 +1697,7 @@ function persistRecallInjectionRecord({
     return null;
   }
   if (!writePersistedRecallToUserMessage(chat, resolvedTargetIndex, record)) {
-    debugPersistedRecallPersistence("Ghi vào user Tầng thất bại", {
+    debugPersistedRecallPersistence("写入 user 楼层失败", {
       targetUserMessageIndex: resolvedTargetIndex,
     });
     return null;
@@ -1618,7 +1706,7 @@ function persistRecallInjectionRecord({
   triggerChatMetadataSave(getContext(), { immediate: false });
   schedulePersistedRecallMessageUiRefresh();
   debugPersistedRecallPersistence(
-    "Bản ghi gợi nhớ đã được ghi vào user Tầng",
+    "召回记录已写入 user 楼层",
     {
       targetUserMessageIndex: resolvedTargetIndex,
       injectionTextLength: String(record?.injectionText || "").length,
@@ -1773,7 +1861,7 @@ function ensurePersistedRecallRecordForGeneration({
   triggerChatMetadataSave(getContext(), { immediate: false });
   schedulePersistedRecallMessageUiRefresh();
   debugPersistedRecallPersistence(
-    "Giai đoạn cuối đã ghi bổ sung bản ghi gợi nhớ",
+    "最终阶段已补写召回记录",
     {
       targetUserMessageIndex,
       hookName:
@@ -2058,8 +2146,8 @@ function applyFinalRecallInjectionForGeneration({
         mode: "rewrite-cleared",
       };
       runtimeStatus = createUiStatus(
-        "Gợi nhớ đã được ghi đè",
-        `Tải trọng gửi vòng này đã rewrite · ${rewriteResult.path || rewriteResult.field || "payload"}`,
+        "召回已改写",
+        `本轮发送载荷已 rewrite · ${rewriteResult.path || rewriteResult.field || "payload"}`,
         "success",
       );
     } else {
@@ -2070,8 +2158,8 @@ function applyFinalRecallInjectionForGeneration({
           getSettings(),
         ) || transport;
       runtimeStatus = createUiStatus(
-        "Khôi phục gợi nhớ",
-        `rewrite Không trúng đích, đã khôi phục chèn vào · ${rewriteResult.reason}`,
+        "召回回退",
+        `rewrite 未命中，已回退注入 · ${rewriteResult.reason}`,
         "warning",
       );
     }
@@ -2083,8 +2171,8 @@ function applyFinalRecallInjectionForGeneration({
     lastInjectionContent = resolved.injectionText || "";
     rewrite.reason = "immediate-injection";
     runtimeStatus = createUiStatus(
-      "Gợi nhớ đã được chèn vào",
-      "Vòng này đã sử dụng kết quả gợi nhớ mới nhất",
+      "召回已注入",
+      "本轮已使用最新召回结果",
       "success",
     );
   } else if (resolved.source === "persisted") {
@@ -2095,14 +2183,14 @@ function applyFinalRecallInjectionForGeneration({
     lastInjectionContent = resolved.injectionText || "";
     rewrite.reason = "persisted-record-fallback";
     runtimeStatus = createUiStatus(
-      "Khôi phục gợi nhớ",
-      "Đã sử dụng chèn vào lưu trữ cố định tầng tin nhắn",
+      "召回回退",
+      "已使用消息楼层持久化注入",
       "info",
     );
   } else {
     transport = applyModuleInjectionPrompt("", getSettings()) || transport;
     lastInjectionContent = "";
-    runtimeStatus = createUiStatus("Chờ lệnh", "Hiện không có nội dung chèn vào hợp lệ", "idle");
+    runtimeStatus = createUiStatus("待命", "当前无有效注入内容", "idle");
   }
 
   if (
@@ -2128,7 +2216,7 @@ function applyFinalRecallInjectionForGeneration({
           transaction?.frozenRecallOptions?.lockedSourceLabel ||
           transaction?.frozenRecallOptions?.overrideSourceLabel ||
           "",
-      ).trim() || "Không xác định",
+      ).trim() || "未知",
     reason:
       String(
         recallResult?.reason ||
@@ -2186,7 +2274,7 @@ function clearLiveRecallInjectionPromptForRewrite() {
       }
     );
   } catch (error) {
-    console.warn("[ST-BME] Dọn dẹp rewrite Chèn vào cũ trước đó thất bại:", error);
+    console.warn("[ST-BME] 清理 rewrite 前旧注入失败:", error);
     return {
       applied: false,
       source: "rewrite-clear-error",
@@ -2200,7 +2288,7 @@ function clearPersistedRecallMessageUiObserver() {
   try {
     persistedRecallUiRefreshObserver?.disconnect?.();
   } catch (error) {
-    console.warn("[ST-BME] Recall Card UI observer disconnect Thất bại:", error);
+    console.warn("[ST-BME] Recall Card UI observer disconnect 失败:", error);
   }
   persistedRecallUiRefreshObserver = null;
 }
@@ -2222,7 +2310,7 @@ function cleanupRecallCardElement(cardElement) {
   try {
     cardElement._bmeDestroyRenderer?.();
   } catch (error) {
-    console.warn("[ST-BME] Recall Card renderer Dọn dẹp thất bại:", error);
+    console.warn("[ST-BME] Recall Card renderer 清理失败:", error);
   }
   cardElement.remove?.();
 }
@@ -2383,7 +2471,7 @@ function refreshPersistedRecallMessageUi() {
 
   const chatRoot = document.getElementById("chat");
   if (!chatRoot) {
-    debugPersistedRecallUi("Thiếu #chat Nút gốc");
+    debugPersistedRecallUi("缺少 #chat 根节点");
     return {
       status: "missing_chat_root",
       renderedCount: 0,
@@ -2408,7 +2496,7 @@ function refreshPersistedRecallMessageUi() {
     const messageIndex = resolveMessageIndexFromElement(messageElement);
     if (!Number.isFinite(messageIndex)) {
       debugPersistedRecallUi(
-        "Tin nhắn DOM Thiếu thuộc tính chỉ mục ổn định, bỏ qua gắn kết",
+        "消息 DOM 缺少稳定索引属性，跳过挂载",
         {
           className: messageElement.className || "",
         },
@@ -2422,7 +2510,7 @@ function refreshPersistedRecallMessageUi() {
       const nextPriority = getRecallMessageElementPriority(messageElement);
       const shouldReplace = nextPriority >= previousPriority;
       debugPersistedRecallUi(
-        "Phát hiện tin nhắn trùng lặp DOM Chỉ mục, đã chọn điểm neo đáng tin cậy hơn",
+        "检测到重复消息 DOM 索引，已挑选更可靠的锚点",
         {
           messageIndex,
           previousPriority,
@@ -2471,7 +2559,7 @@ function refreshPersistedRecallMessageUi() {
       if (unexpectedRecord) {
         summary.skippedNonUserIndices.push(messageIndex);
         debugPersistedRecallUi(
-          "Không phải user Tầng tồn tại bản ghi gợi nhớ cố định, đã bỏ qua gắn kết",
+          "非 user 楼层存在持久召回记录，已跳过挂载",
           {
             messageIndex,
           },
@@ -2494,7 +2582,7 @@ function refreshPersistedRecallMessageUi() {
     if (!messageElement) {
       summary.waitingMessageIndices.push(messageIndex);
       debugPersistedRecallUi(
-        "Mục tiêu user Tầng DOM Chưa sẵn sàng, chờ làm mới sau",
+        "目标 user 楼层 DOM 未就绪，等待后续刷新",
         {
           messageIndex,
         },
@@ -2509,7 +2597,7 @@ function refreshPersistedRecallMessageUi() {
       cleanupRecallCardElement(existingCard);
       summary.anchorFailureIndices.push(messageIndex);
       debugPersistedRecallUi(
-        "Mục tiêu user Phân tích điểm neo tầng thất bại, bỏ qua gắn kết",
+        "目标 user 楼层锚点解析失败，跳过挂载",
         {
           messageIndex,
         },
@@ -2553,10 +2641,10 @@ function refreshPersistedRecallMessageUi() {
 
   summary.status = summarizePersistedRecallRefreshStatus(summary);
   if (summary.status === "missing_recall_record") {
-    debugPersistedRecallUi("Hiện không có bản ghi gợi nhớ cố định hợp lệ để kết xuất");
+    debugPersistedRecallUi("当前无有效持久召回记录可渲染");
   } else if (summary.renderedCount > 0) {
     debugPersistedRecallUi(
-      "Recall Card Gắn kết hoàn tất",
+      "Recall Card 挂载完成",
       {
         renderedCount: summary.renderedCount,
         persistedRecordCount: summary.persistedRecordCount,
@@ -2583,9 +2671,9 @@ function getRecallCardCallbacks() {
           onSave: (idx, newText) => {
             const edited = editMessageRecallRecord(idx, newText);
             if (edited) {
-              toastr.success("Đã lưu chỉnh sửa thủ công");
+              toastr.success("已保存手动编辑");
             } else {
-              toastr.warning("Chỉnh sửa thất bại: văn bản chèn vào không được để trống");
+              toastr.warning("编辑失败：注入文本不能为空");
             }
             schedulePersistedRecallMessageUiRefresh();
           },
@@ -2595,14 +2683,14 @@ function getRecallCardCallbacks() {
     },
     onDelete: (messageIndex) => {
       if (removeMessageRecallRecord(messageIndex)) {
-        toastr.success("Đã xóa chèn vào gợi nhớ cố định");
+        toastr.success("已删除持久召回注入");
         schedulePersistedRecallMessageUiRefresh();
       }
     },
     onRerunRecall: async (messageIndex) => {
       const result = await rerunRecallForMessage(messageIndex);
       if (result?.status === "completed") {
-        toastr.success("Gợi nhớ lại hoàn tất");
+        toastr.success("重新召回完成");
       }
       schedulePersistedRecallMessageUiRefresh();
     },
@@ -2618,8 +2706,8 @@ function getRecallCardCallbacks() {
         callbacks: {
           onSave: (idx, newText) => {
             const edited = editMessageRecallRecord(idx, newText);
-            if (edited) toastr.success("Đã lưu chỉnh sửa thủ công");
-            else toastr.warning("Chỉnh sửa thất bại: văn bản chèn vào không được để trống");
+            if (edited) toastr.success("已保存手动编辑");
+            else toastr.warning("编辑失败：注入文本不能为空");
             schedulePersistedRecallMessageUiRefresh();
           },
           estimateTokens,
@@ -2730,20 +2818,20 @@ async function rerunRecallForMessage(messageIndex) {
   const message = Array.isArray(chat) ? chat[messageIndex] : null;
   cleanupPersistedRecallMessageUi();
   if (!message?.is_user) {
-    toastr.info("Chỉ tin nhắn người dùng mới hỗ trợ gợi nhớ lại");
+    toastr.info("仅用户消息支持重新召回");
     return null;
   }
 
   const userMessage = normalizeRecallInputText(message.mes || "");
   if (!userMessage) {
-    toastr.info("Nội dung tầng này trống, không thể gợi nhớ lại");
+    toastr.info("该楼层内容为空，无法重新召回");
     return null;
   }
 
   const result = await runRecall({
     overrideUserMessage: userMessage,
     overrideSource: "message-floor-rerecall",
-    overrideSourceLabel: `Tầng người dùng ${messageIndex}`,
+    overrideSourceLabel: `用户楼层 ${messageIndex}`,
     generationType: "history",
     targetUserMessageIndex: messageIndex,
     includeSyntheticUserMessage: false,
@@ -2814,7 +2902,7 @@ function installSendIntentHooks() {
   });
 }
 
-// ==================== Quản lý cài đặt ====================
+// ==================== 设置管理 ====================
 
 function migrateLegacyAutoMaintenanceSettings(loaded = {}) {
   if (!loaded || typeof loaded !== "object" || Array.isArray(loaded)) {
@@ -2901,13 +2989,13 @@ async function applyMessageHideNow(reason = "manual-apply") {
       getMessageHideSettings(),
       getHideRuntimeAdapters(),
     );
-    console.log("[ST-BME] Đã áp dụng ẩn tầng cũ:", reason, result);
+    console.log("[ST-BME] 已应用旧楼层隐藏:", reason, result);
     return result;
   } catch (error) {
-    console.warn("[ST-BME] Áp dụng ẩn tầng cũ thất bại:", reason, error);
+    console.warn("[ST-BME] 应用旧楼层隐藏失败:", reason, error);
     return {
       active: false,
-      error: error instanceof Error ? error.message : String(error || "Lỗi không xác định"),
+      error: error instanceof Error ? error.message : String(error || "未知错误"),
     };
   }
 }
@@ -2920,7 +3008,7 @@ function scheduleMessageHideApply(reason = "scheduled", delayMs = 120) {
       delayMs,
     );
   } catch (error) {
-    console.warn("[ST-BME] Điều phối ẩn tầng cũ thất bại:", reason, error);
+    console.warn("[ST-BME] 调度旧楼层隐藏失败:", reason, error);
   }
 }
 
@@ -2931,14 +3019,14 @@ async function runIncrementalMessageHide(reason = "incremental") {
       getHideRuntimeAdapters(),
     );
     if (result?.active) {
-      console.log("[ST-BME] Đã cập nhật tăng dần ẩn tầng cũ:", reason, result);
+      console.log("[ST-BME] 已增量更新旧楼层隐藏:", reason, result);
     }
     return result;
   } catch (error) {
-    console.warn("[ST-BME] Cập nhật tăng dần ẩn tầng cũ thất bại:", reason, error);
+    console.warn("[ST-BME] 增量更新旧楼层隐藏失败:", reason, error);
     return {
       active: false,
-      error: error instanceof Error ? error.message : String(error || "Lỗi không xác định"),
+      error: error instanceof Error ? error.message : String(error || "未知错误"),
     };
   }
 }
@@ -2946,22 +3034,22 @@ async function runIncrementalMessageHide(reason = "incremental") {
 function clearMessageHideState(reason = "reset") {
   try {
     resetHideState(getHideRuntimeAdapters());
-    console.log("[ST-BME] Đã đặt lại trạng thái ẩn tầng cũ:", reason);
+    console.log("[ST-BME] 已重置旧楼层隐藏状态:", reason);
   } catch (error) {
-    console.warn("[ST-BME] Đặt lại trạng thái ẩn tầng cũ thất bại:", reason, error);
+    console.warn("[ST-BME] 重置旧楼层隐藏状态失败:", reason, error);
   }
 }
 
 async function clearAllHiddenMessages(reason = "manual-clear") {
   try {
     const result = await unhideAll(getHideRuntimeAdapters());
-    console.log("[ST-BME] Đã hủy toàn bộ ẩn tầng cũ:", reason, result);
+    console.log("[ST-BME] 已取消全部旧楼层隐藏:", reason, result);
     return result;
   } catch (error) {
-    console.warn("[ST-BME] Hủy toàn bộ ẩn tầng cũ thất bại:", reason, error);
+    console.warn("[ST-BME] 取消全部旧楼层隐藏失败:", reason, error);
     return {
       active: false,
-      error: error instanceof Error ? error.message : String(error || "Lỗi không xác định"),
+      error: error instanceof Error ? error.message : String(error || "未知错误"),
     };
   }
 }
@@ -2973,7 +3061,7 @@ function initializeHostCapabilityBridge(options = {}) {
       ...options,
     });
   } catch (error) {
-    console.warn("[ST-BME] Khởi tạo cầu nối máy chủ thất bại:", error);
+    console.warn("[ST-BME] 宿主桥接初始化失败:", error);
   }
 
   return getHostCapabilityStatus();
@@ -2984,7 +3072,7 @@ function buildHostCapabilityErrorStatus(error) {
     available: false,
     mode: "error",
     fallbackReason:
-      error instanceof Error ? error.message : String(error || "Lỗi không xác định"),
+      error instanceof Error ? error.message : String(error || "未知错误"),
     versionHints: {
       stateSemantics: HOST_ADAPTER_STATE_SEMANTICS,
       refreshMode: "manual-rebuild",
@@ -3012,7 +3100,7 @@ export function getHostCapabilityStatus(options = {}) {
     recordHostCapabilitySnapshot(snapshot);
     return snapshot;
   } catch (error) {
-    console.warn("[ST-BME] Đọc trạng thái cầu nối máy chủ thất bại:", error);
+    console.warn("[ST-BME] 读取宿主桥接状态失败:", error);
     return buildHostCapabilityErrorStatus(error);
   }
 }
@@ -3031,7 +3119,7 @@ export function getHostCapability(name, options = {}) {
   try {
     return readHostCapability(normalizedName, options) || null;
   } catch (error) {
-    console.warn("[ST-BME] Đọc khả năng kết nối máy chủ thất bại:", error);
+    console.warn("[ST-BME] 读取宿主桥接能力失败:", error);
     return getHostCapabilityStatus(options)?.[normalizedName] || null;
   }
 }
@@ -3054,7 +3142,7 @@ function getSchema() {
   const schema = settings.nodeTypeSchema || DEFAULT_NODE_SCHEMA;
   const validation = validateSchema(schema);
   if (!validation.valid) {
-    console.warn("[ST-BME] Schema Không hợp lệ, "khôi phục về mặc định Schema":", validation.errors);
+    console.warn("[ST-BME] Schema 非法，回退到默认 Schema:", validation.errors);
     return DEFAULT_NODE_SCHEMA;
   }
   return schema;
@@ -3156,7 +3244,7 @@ function isHostChatMetadataReady(context = getContext()) {
   }
 
   const metadata = context.chatMetadata;
-  // Chỉ chấp nhận máy chủ“Tín hiệu mạnh”，Tránh đưa trạng thái trung gian/Giữ chỗ metadata Nhận định sai thành ready。
+  // 仅接受宿主“强信号”，避免把中间态/占位 metadata 误判为 ready。
   if (hasHostMetadataReadySignal(metadata)) return true;
 
   return false;
@@ -3243,7 +3331,7 @@ function buildBmeSyncRuntimeOptions(extra = {}) {
     getDb: async (chatId) => {
       const manager = ensureBmeChatManager();
       if (!manager) {
-        throw new Error("BmeChatManager Không khả dụng");
+        throw new Error("BmeChatManager 不可用");
       }
       return await manager.getCurrentDb(chatId);
     },
@@ -3308,7 +3396,7 @@ async function syncIndexedDbMetaToPersistenceState(
     updateGraphPersistenceState(patch);
     return patch;
   } catch (error) {
-    console.warn("[ST-BME] Đọc IndexedDB Đồng bộ siêu dữ liệu thất bại:", error);
+    console.warn("[ST-BME] 读取 IndexedDB 同步元数据失败:", error);
     updateGraphPersistenceState({
       syncState: "error",
       lastSyncError: error?.message || String(error),
@@ -3353,7 +3441,7 @@ async function runBmeAutoSyncForChat(source = "unknown", chatId = "") {
 function ensureBmeChatManager() {
   if (typeof BmeChatManager !== "function") {
     if (!bmeChatManagerUnavailableWarned) {
-      console.warn("[ST-BME] BmeChatManager Không khả dụng,IndexedDB Tính năng tạm thời ngừng hoạt động");
+      console.warn("[ST-BME] BmeChatManager 不可用，IndexedDB 能力暂时停用");
       bmeChatManagerUnavailableWarned = true;
     }
     return null;
@@ -3375,7 +3463,7 @@ function scheduleBmeIndexedDbTask(task) {
     Promise.resolve()
       .then(task)
       .catch((error) => {
-        console.warn("[ST-BME] IndexedDB Tác vụ nền thất bại:", error);
+        console.warn("[ST-BME] IndexedDB 后台任务失败:", error);
       });
   });
 }
@@ -3397,7 +3485,7 @@ async function syncBmeChatManagerWithCurrentChat(
 
   if (!chatId) {
     await manager.closeCurrent();
-    console.debug("[ST-BME] IndexedDB Phiên đã đóng (không có trò chuyện hoạt động)", {
+    console.debug("[ST-BME] IndexedDB 会话已关闭（无活动聊天）", {
       source,
     });
     return {
@@ -3408,7 +3496,7 @@ async function syncBmeChatManagerWithCurrentChat(
   }
 
   const db = await manager.switchChat(chatId);
-  console.debug("[ST-BME] IndexedDB Phiên đã đồng bộ", {
+  console.debug("[ST-BME] IndexedDB 会话已同步", {
     source,
     chatId,
   });
@@ -3519,7 +3607,7 @@ function readLegacyGraphFromChatMetadata(chatId, context = getContext()) {
       normalizedChatId,
     );
   } catch (error) {
-    console.warn("[ST-BME] Đọc legacy chat_metadata Biểu đồ thất bại:", error);
+    console.warn("[ST-BME] 读取 legacy chat_metadata 图谱失败:", error);
     return null;
   }
 }
@@ -3627,7 +3715,7 @@ async function maybeMigrateLegacyGraphToIndexedDb(
 
       const postMigrationSnapshot = await targetDb.exportSnapshot();
       cacheIndexedDbSnapshot(normalizedChatId, postMigrationSnapshot);
-      console.debug("[ST-BME] legacy chat_metadata Di chuyển biểu đồ hoàn tất", {
+      console.debug("[ST-BME] legacy chat_metadata 图谱迁移完成", {
         source,
         chatId: normalizedChatId,
         revision:
@@ -3651,7 +3739,7 @@ async function maybeMigrateLegacyGraphToIndexedDb(
           }),
         );
       } catch (syncError) {
-        console.warn("[ST-BME] legacy Đồng bộ ngay sau khi di chuyển thất bại:", syncError);
+        console.warn("[ST-BME] legacy 迁移后立即同步失败:", syncError);
         syncResult = {
           synced: false,
           reason: "post-migration-sync-failed",
@@ -3669,7 +3757,7 @@ async function maybeMigrateLegacyGraphToIndexedDb(
         syncResult,
       };
     } catch (error) {
-      console.warn("[ST-BME] legacy chat_metadata Di chuyển thất bại:", error);
+      console.warn("[ST-BME] legacy chat_metadata 迁移失败:", error);
       return {
         migrated: false,
         reason: "migration-failed",
@@ -3716,10 +3804,10 @@ function applyIndexedDbEmptyToRuntime(
   lastExtractedItems = [];
   lastRecalledItems = [];
   lastInjectionContent = "";
-  runtimeStatus = createUiStatus("Chờ lệnh", "Trò chuyện hiện tại chưa có biểu đồ", "idle");
-  lastExtractionStatus = createUiStatus("Chờ lệnh", "Trò chuyện hiện tại chưa thực thi trích xuất", "idle");
-  lastVectorStatus = createUiStatus("Chờ lệnh", "Trò chuyện hiện tại chưa thực thi tác vụ vector", "idle");
-  lastRecallStatus = createUiStatus("Chờ lệnh", "Trò chuyện hiện tại chưa thiết lập biểu đồ ký ức", "idle");
+  runtimeStatus = createUiStatus("待命", "当前聊天还没有图谱", "idle");
+  lastExtractionStatus = createUiStatus("待命", "当前聊天尚未执行提取", "idle");
+  lastVectorStatus = createUiStatus("待命", "当前聊天尚未执行向量任务", "idle");
+  lastRecallStatus = createUiStatus("待命", "当前聊天尚未建立记忆图谱", "idle");
 
   applyGraphLoadState(GRAPH_LOAD_STATES.EMPTY_CONFIRMED, {
     chatId: normalizedChatId,
@@ -3811,7 +3899,7 @@ function applyIndexedDbSnapshotToRuntime(
         at: Date.now(),
       },
     });
-    console.warn("[ST-BME] IndexedDB Ảnh chụp nhanh biểu đồ đã từ chối tải", {
+    console.warn("[ST-BME] IndexedDB 图谱快照已拒绝加载", {
       chatId: normalizedChatId,
       source,
       revision,
@@ -3842,23 +3930,23 @@ function applyIndexedDbSnapshotToRuntime(
   const restoredRecallUi = restoreRecallUiStateFromPersistence(
     getContext()?.chat,
   );
-  runtimeStatus = createUiStatus("Chờ lệnh", "Đã từ IndexedDB Tải biểu đồ trò chuyện", "idle");
+  runtimeStatus = createUiStatus("待命", "已从 IndexedDB 加载聊天图谱", "idle");
   lastExtractionStatus = createUiStatus(
-    "Chờ lệnh",
-    "Đã từ IndexedDB Tải biểu đồ trò chuyện, chờ lần trích xuất tiếp theo",
+    "待命",
+    "已从 IndexedDB 加载聊天图谱，等待下一次提取",
     "idle",
   );
   lastVectorStatus = createUiStatus(
-    "Chờ lệnh",
+    "待命",
     currentGraph.vectorIndexState?.lastWarning ||
-      "Đã từ IndexedDB Tải biểu đồ trò chuyện, chờ tác vụ vector tiếp theo",
+      "已从 IndexedDB 加载聊天图谱，等待下一次向量任务",
     "idle",
   );
   lastRecallStatus = createUiStatus(
-    "Chờ lệnh",
+    "待命",
     restoredRecallUi.restored
-      ? "Đã khôi phục hiển thị từ bản ghi gợi nhớ liên tục, chờ lần gợi nhớ tiếp theo"
-      : "Đã từ IndexedDB Tải biểu đồ trò chuyện, chờ lần gợi nhớ tiếp theo",
+      ? "已从持久化召回记录恢复显示，等待下一次召回"
+      : "已从 IndexedDB 加载聊天图谱，等待下一次召回",
     "idle",
   );
 
@@ -3902,7 +3990,7 @@ function applyIndexedDbSnapshotToRuntime(
   removeGraphShadowSnapshot(normalizedChatId);
   refreshPanelLiveState();
   schedulePersistedRecallMessageUiRefresh(30);
-  console.debug("[ST-BME] Đã từ IndexedDB Tải biểu đồ", {
+  console.debug("[ST-BME] 已从 IndexedDB 加载图谱", {
     chatId: normalizedChatId,
     source,
     revision,
@@ -4058,7 +4146,7 @@ async function loadGraphFromIndexedDb(
       attemptIndex,
     });
   } catch (error) {
-    console.warn("[ST-BME] IndexedDB Đọc thất bại, "khôi phục metadata":", error);
+    console.warn("[ST-BME] IndexedDB 读取失败，回退 metadata:", error);
     updateGraphPersistenceState({
       indexedDbLastError: error?.message || String(error),
       dualWriteLastResult: {
@@ -4092,7 +4180,7 @@ function scheduleIndexedDbGraphProbe(chatId, options = {}) {
   scheduleBmeIndexedDbTask(() => {
     const loadPromise = loadGraphFromIndexedDb(normalizedChatId, options)
       .catch((error) => {
-        console.warn("[ST-BME] IndexedDB Tải nền thất bại:", error);
+        console.warn("[ST-BME] IndexedDB 后台加载失败:", error);
       })
       .finally(() => {
         if (
@@ -4355,7 +4443,7 @@ function maybeResumePendingAutoExtraction(source = "auto-extraction-resume") {
     });
   }
 
-  if (!ensureGraphMutationReady("Trích xuất tự động", { notify: false })) {
+  if (!ensureGraphMutationReady("自动提取", { notify: false })) {
     console.debug?.(
       "[ST-BME] pending auto extraction resume blocked: graph-not-ready",
       {
@@ -4385,8 +4473,8 @@ function maybeResumePendingAutoExtraction(source = "auto-extraction-resume") {
       : (task) => Promise.resolve().then(task);
   enqueueMicrotask(() => {
     void runExtraction().catch((error) => {
-      console.error("[ST-BME] Trì hoãn trích xuất tự động thất bại:", error);
-      notifyExtractionIssue(error?.message || String(error) || "Trích xuất tự động thất bại");
+      console.error("[ST-BME] 延迟自动提取失败:", error);
+      notifyExtractionIssue(error?.message || String(error) || "自动提取失败");
     });
   });
 
@@ -4679,7 +4767,7 @@ function scheduleGraphLoadRetry(
   pendingGraphLoadRetryChatId =
     normalizedChatId || (allowPendingChat ? GRAPH_LOAD_PENDING_CHAT_ID : "");
   console.debug(
-    `[ST-BME] Siêu dữ liệu biểu đồ chưa sẵn sàng,${delayMs}ms sau đó thử tải lại (chat=${normalizedChatId || "pending"}，attempt=${attemptIndex + 1}，reason=${reason}）`,
+    `[ST-BME] 图谱元数据尚未就绪，${delayMs}ms 后重试加载（chat=${normalizedChatId || "pending"}，attempt=${attemptIndex + 1}，reason=${reason}）`,
   );
 
   pendingGraphLoadRetryTimer = setTimeout(() => {
@@ -4821,10 +4909,10 @@ function clearInjectionState(options = {}) {
   lastInjectionContent = "";
   lastRecalledItems = [];
   if (!preserveRecallStatus) {
-    lastRecallStatus = createUiStatus("Chờ lệnh", "Hiện không có nội dung chèn vào hợp lệ", "idle");
+    lastRecallStatus = createUiStatus("待命", "当前无有效注入内容", "idle");
   }
   if (!preserveRuntimeStatus) {
-    runtimeStatus = createUiStatus("Chờ lệnh", "Hiện không có nội dung chèn vào hợp lệ", "idle");
+    runtimeStatus = createUiStatus("待命", "当前无有效注入内容", "idle");
   }
   recordInjectionSnapshot("recall", {
     injectionText: "",
@@ -4844,7 +4932,7 @@ function clearInjectionState(options = {}) {
   try {
     applyModuleInjectionPrompt("", getSettings());
   } catch (error) {
-    console.warn("[ST-BME] Dọn dẹp chèn vào cũ thất bại:", error);
+    console.warn("[ST-BME] 清理旧注入失败:", error);
   }
 
   refreshPanelLiveState();
@@ -4868,9 +4956,9 @@ function notifyStatusToast(key, kind, message, title = "ST-BME") {
 function setRuntimeStatus(text, meta, level = "info") {
   runtimeStatus = createUiStatus(text, meta, level);
   refreshPanelLiveState();
-  // Đồng bộ trạng thái bóng nổi
+  // 同步悬浮球状态
   const fabStatus = level === "info" ? "idle" : level;
-  _panelModule?.updateFloatingBallStatus?.(fabStatus, text || "BME Biểu đồ ký ức");
+  _panelModule?.updateFloatingBallStatus?.(fabStatus, text || "BME 记忆图谱");
 }
 
 function setLastExtractionStatus(
@@ -4880,7 +4968,7 @@ function setLastExtractionStatus(
   {
     syncRuntime = true,
     toastKind = "",
-    toastTitle = "ST-BME Trích xuất",
+    toastTitle = "ST-BME 提取",
     noticeMarquee = false,
   } = {},
 ) {
@@ -4908,7 +4996,7 @@ function setLastVectorStatus(
   text,
   meta,
   level = "info",
-  { syncRuntime = false, toastKind = "", toastTitle = "ST-BME Vector" } = {},
+  { syncRuntime = false, toastKind = "", toastTitle = "ST-BME 向量" } = {},
 ) {
   lastVectorStatus = createUiStatus(text, meta, level);
   if (syncRuntime) {
@@ -4936,7 +5024,7 @@ function setLastRecallStatus(
   {
     syncRuntime = true,
     toastKind = "",
-    toastTitle = "ST-BME Gợi nhớ",
+    toastTitle = "ST-BME 召回",
     noticeMarquee = false,
   } = {},
 ) {
@@ -4960,8 +5048,8 @@ function setLastRecallStatus(
   }
 }
 
-function notifyExtractionIssue(message, title = "ST-BME Lời nhắc trích xuất") {
-  setLastExtractionStatus("Trích xuất thất bại", message, "warning", {
+function notifyExtractionIssue(message, title = "ST-BME 提取提示") {
+  setLastExtractionStatus("提取失败", message, "warning", {
     syncRuntime: true,
   });
   const now = Date.now();
@@ -4980,7 +5068,7 @@ async function fetchLocalWithTimeout(
     () =>
       controller.abort(
         new DOMException(
-          `Yêu cầu cục bộ hết hạn (${Math.round(timeoutMs / 1000)}s)`,
+          `本地请求超时 (${Math.round(timeoutMs / 1000)}s)`,
           "AbortError",
         ),
       ),
@@ -5045,19 +5133,19 @@ function restoreRuntimeUiState(snapshot = {}) {
     ? snapshot.lastRecalledItems.map((item) => ({ ...item }))
     : [];
   runtimeStatus = {
-    ...createUiStatus("Chờ lệnh", "Đã sẵn sàng", "idle"),
+    ...createUiStatus("待命", "准备就绪", "idle"),
     ...(snapshot.runtimeStatus || {}),
   };
   lastExtractionStatus = {
-    ...createUiStatus("Chờ lệnh", "Chưa thực thi trích xuất", "idle"),
+    ...createUiStatus("待命", "尚未执行提取", "idle"),
     ...(snapshot.lastExtractionStatus || {}),
   };
   lastVectorStatus = {
-    ...createUiStatus("Chờ lệnh", "Chưa thực thi nhiệm vụ vector", "idle"),
+    ...createUiStatus("待命", "尚未执行向量任务", "idle"),
     ...(snapshot.lastVectorStatus || {}),
   };
   lastRecallStatus = {
-    ...createUiStatus("Chờ lệnh", "Chưa thực thi gợi nhớ", "idle"),
+    ...createUiStatus("待命", "尚未执行召回", "idle"),
     ...(snapshot.lastRecallStatus || {}),
   };
   if (snapshot.graphPersistenceState) {
@@ -5152,7 +5240,7 @@ function evaluateAutoConsolidationGate(
     return {
       shouldRun: true,
       minNewNodes,
-      reason: `Lô này thêm mới ${safeNewNodeCount} nút, đạt ngưỡng tự động tích hợp ${minNewNodes}`,
+      reason: `本批新增 ${safeNewNodeCount} 个节点，达到自动整合门槛 ${minNewNodes}`,
       matchedScore: null,
       matchedNodeId: "",
     };
@@ -5164,7 +5252,7 @@ function evaluateAutoConsolidationGate(
       minNewNodes,
       reason:
         String(analysis.reason || "").trim() ||
-        "Phát hiện rủi ro trùng lặp cao, đã kích hoạt tự động tích hợp",
+        "检测到高重复风险，已触发自动整合",
       matchedScore: Number.isFinite(Number(analysis?.matchedScore))
         ? Number(analysis.matchedScore)
         : null,
@@ -5177,7 +5265,7 @@ function evaluateAutoConsolidationGate(
     minNewNodes,
     reason:
       String(analysis?.reason || "").trim() ||
-      `Lô này chỉ thêm mới ${safeNewNodeCount} nút, thấp hơn ngưỡng tự động tích hợp ${minNewNodes}`,
+      `本批只新增 ${safeNewNodeCount} 个节点，低于自动整合门槛 ${minNewNodes}`,
     matchedScore: Number.isFinite(Number(analysis?.matchedScore))
       ? Number(analysis.matchedScore)
       : null,
@@ -5203,7 +5291,7 @@ function evaluateAutoCompressionSchedule(
       scheduled: false,
       everyN,
       nextExtractionCount: null,
-      reason: "Công tắc nén tự động đã tắt",
+      reason: "自动压缩开关已关闭",
     };
   }
 
@@ -5213,7 +5301,7 @@ function evaluateAutoCompressionSchedule(
       scheduled: false,
       everyN,
       nextExtractionCount: safeExtractionCount + (everyN - remainder),
-      reason: `Hiện tại là thứ ${safeExtractionCount} lần trích xuất, chưa đến mỗi ${everyN} chu kỳ nén tự động`,
+      reason: `当前为第 ${safeExtractionCount} 次提取，未到每 ${everyN} 次自动压缩周期`,
     };
   }
 
@@ -5226,16 +5314,16 @@ function evaluateAutoCompressionSchedule(
 }
 
 function buildMaintenanceSummary(action, result, mode = "manual") {
-  const prefix = mode === "auto" ? "Tự động" : "Thủ công";
+  const prefix = mode === "auto" ? "自动" : "手动";
   switch (String(action || "")) {
     case "compress":
-      return `${prefix}Nén: Tạo mới ${result?.created || 0}，Lưu trữ ${result?.archived || 0}`;
+      return `${prefix}压缩：新建 ${result?.created || 0}，归档 ${result?.archived || 0}`;
     case "consolidate":
-      return `${prefix}Tích hợp: Hợp nhất ${result?.merged || 0}，Bỏ qua ${result?.skipped || 0}，Giữ lại ${result?.kept || 0}，Tiến hóa ${result?.evolved || 0}，Liên kết mới ${result?.connections || 0}，Cập nhật hồi tố ${result?.updates || 0}`;
+      return `${prefix}整合：合并 ${result?.merged || 0}，跳过 ${result?.skipped || 0}，保留 ${result?.kept || 0}，进化 ${result?.evolved || 0}，新链接 ${result?.connections || 0}，回溯更新 ${result?.updates || 0}`;
     case "sleep":
-      return `${prefix}Lãng quên: Lưu trữ ${result?.forgotten || 0} nút`;
+      return `${prefix}遗忘：归档 ${result?.forgotten || 0} 个节点`;
     default:
-      return `${prefix}Bảo trì đã thực thi`;
+      return `${prefix}维护已执行`;
   }
 }
 
@@ -5275,7 +5363,7 @@ function recordMaintenanceAction({
 
 function undoLastMaintenanceAction() {
   if (!currentGraph) {
-    return { ok: false, reason: "Hiện không có biểu đồ nào được tải", entry: null };
+    return { ok: false, reason: "当前没有加载的图谱", entry: null };
   }
 
   ensureCurrentGraphRuntimeState();
@@ -5294,7 +5382,7 @@ function undoLastMaintenanceAction() {
   return result;
 }
 
-function markVectorStateDirty(reason = "Trạng thái vector đã được đánh dấu chờ tái tạo") {
+function markVectorStateDirty(reason = "向量状态已标记为待重建") {
   if (!currentGraph) return;
   ensureCurrentGraphRuntimeState();
   currentGraph.vectorIndexState.dirty = true;
@@ -5360,11 +5448,11 @@ async function syncVectorState({
   ensureCurrentGraphRuntimeState();
   const scopeLabel =
     range && Number.isFinite(range.start) && Number.isFinite(range.end)
-      ? `Phạm vi ${Math.min(range.start, range.end)}-${Math.max(range.start, range.end)}`
-      : "Trò chuyện hiện tại";
+      ? `范围 ${Math.min(range.start, range.end)}-${Math.max(range.start, range.end)}`
+      : "当前聊天";
   setLastVectorStatus(
-    "Đang xử lý vector",
-    `${scopeLabel} · ${force ? "Ép buộc đồng bộ" : "Đồng bộ tăng dần"}`,
+    "向量处理中",
+    `${scopeLabel} · ${force ? "强制同步" : "增量同步"}`,
     "running",
     { syncRuntime: true },
   );
@@ -5374,7 +5462,7 @@ async function syncVectorState({
   if (!validation.valid) {
     currentGraph.vectorIndexState.lastWarning = validation.error;
     currentGraph.vectorIndexState.dirty = true;
-    setLastVectorStatus("Vector không khả dụng", validation.error, "warning", {
+    setLastVectorStatus("向量不可用", validation.error, "warning", {
       syncRuntime: true,
     });
     return {
@@ -5393,7 +5481,7 @@ async function syncVectorState({
       signal,
     });
     setLastVectorStatus(
-      "Vector hoàn tất",
+      "向量完成",
       `${scopeLabel} · indexed ${result.stats?.indexed ?? 0} · pending ${result.stats?.pending ?? 0}`,
       "success",
       { syncRuntime: true },
@@ -5401,20 +5489,20 @@ async function syncVectorState({
     return result;
   } catch (error) {
     if (isAbortError(error)) {
-      setLastVectorStatus("Vector đã chấm dứt", scopeLabel, "warning", {
+      setLastVectorStatus("向量已终止", scopeLabel, "warning", {
         syncRuntime: true,
       });
       return {
         insertedHashes: [],
         stats: getVectorIndexStats(currentGraph),
-        error: error?.message || "Nhiệm vụ vector đã chấm dứt",
+        error: error?.message || "向量任务已终止",
         aborted: true,
       };
     }
-    const message = error?.message || String(error) || "Đồng bộ vector thất bại";
+    const message = error?.message || String(error) || "向量同步失败";
     markVectorStateDirty(message);
-    console.error("[ST-BME] Đồng bộ vector thất bại:", error);
-    setLastVectorStatus("Vector thất bại", message, "error", {
+    console.error("[ST-BME] 向量同步失败:", error);
+    setLastVectorStatus("向量失败", message, "error", {
       syncRuntime: true,
       toastKind: "error",
     });
@@ -5449,17 +5537,17 @@ async function ensureVectorReadyIfNeeded(
   if (result?.error) {
     currentGraph.vectorIndexState.lastWarning = result.error;
     saveGraphToChat({ reason: "vector-auto-repair-failed" });
-    console.warn("[ST-BME] Tự động sửa chữa trạng thái vector thất bại:", reason, result.error);
+    console.warn("[ST-BME] 向量状态自动修复失败:", reason, result.error);
     return result;
   }
 
   currentGraph.vectorIndexState.lastWarning = "";
   saveGraphToChat({ reason: "vector-auto-repair-succeeded" });
-  console.log("[ST-BME] Trạng thái vector đã được tự động sửa chữa:", reason, result.stats);
+  console.log("[ST-BME] 向量状态已自动修复:", reason, result.stats);
   return result;
 }
 
-async function resetVectorStateForConfigChange(reason = "Cấu hình vector đã thay đổi") {
+async function resetVectorStateForConfigChange(reason = "向量配置已变更") {
   if (!currentGraph) return;
   ensureCurrentGraphRuntimeState();
   markVectorStateDirty(reason);
@@ -5525,7 +5613,7 @@ async function loadServerSettings() {
       saveSettingsDebounced();
     }
   } catch (error) {
-    console.warn("[ST-BME] Đọc cài đặt máy chủ thất bại, "khôi phục về cài đặt thời gian chạy cục bộ":", error);
+    console.warn("[ST-BME] 读取服务端设置失败，回退到本地运行时设置:", error);
   }
 }
 
@@ -5557,7 +5645,7 @@ function scheduleServerSettingsSave() {
     try {
       await saveServerSettings();
     } catch (error) {
-      console.error("[ST-BME] Lưu cài đặt máy chủ thất bại:", error);
+      console.error("[ST-BME] 保存服务端设置失败:", error);
     }
   }, 300);
 }
@@ -5595,34 +5683,34 @@ function updateModuleSettings(patch = {}) {
       lastInjectionContent = "";
       lastRecalledItems = [];
       runtimeStatus = createUiStatus(
-        "Đã vô hiệu hóa",
-        "Tiện ích mở rộng đã đóng, nội dung chèn vào đã bị xóa",
+        "已停用",
+        "插件已关闭，注入内容已清空",
         "idle",
       );
       lastExtractionStatus = createUiStatus(
-        "Đã vô hiệu hóa",
-        "Tiện ích mở rộng đã đóng, trích xuất tự động đã dừng",
+        "已停用",
+        "插件已关闭，自动提取已停止",
         "idle",
       );
       lastVectorStatus = createUiStatus(
-        "Đã vô hiệu hóa",
-        "Tiện ích mở rộng đã đóng, nhiệm vụ vector đã dừng",
+        "已停用",
+        "插件已关闭，向量任务已停止",
         "idle",
       );
       lastRecallStatus = createUiStatus(
-        "Đã vô hiệu hóa",
-        "Tiện ích mở rộng đã đóng, nội dung chèn vào đã bị xóa",
+        "已停用",
+        "插件已关闭，注入内容已清空",
         "idle",
       );
       refreshPanelLiveState();
     } catch (error) {
-      console.warn("[ST-BME] Dọn dẹp chèn vào thất bại khi đóng tiện ích mở rộng:", error);
+      console.warn("[ST-BME] 关闭插件时清理注入失败:", error);
     }
   }
 
   if (Object.keys(patch).some((key) => vectorConfigKeys.has(key))) {
     void resetVectorStateForConfigChange(
-      "Embedding Cấu hình đã thay đổi, chỉ mục vector chờ tái tạo",
+      "Embedding 配置已变更，向量索引待重建",
     );
   }
 
@@ -5647,7 +5735,7 @@ function updateModuleSettings(patch = {}) {
   return settings;
 }
 
-// ==================== Lưu trữ liên tục trạng thái biểu đồ ====================
+// ==================== 图状态持久化 ====================
 
 function loadGraphFromChat(options = {}) {
   const {
@@ -5688,23 +5776,23 @@ function loadGraphFromChat(options = {}) {
       lastRecalledItems = [];
       lastInjectionContent = "";
       runtimeStatus = createUiStatus(
-        "Đang tải biểu đồ",
-        "Đang chờ phiên trò chuyện hiện tại ID Sẵn sàng",
+        "图谱加载中",
+        "正在等待当前聊天会话 ID 就绪",
         "running",
       );
       lastExtractionStatus = createUiStatus(
-        "Chờ lệnh",
-        "Đang chờ phiên trò chuyện hiện tại ID Sẵn sàng",
+        "待命",
+        "正在等待当前聊天会话 ID 就绪",
         "idle",
       );
       lastVectorStatus = createUiStatus(
-        "Chờ lệnh",
-        "Đang chờ phiên trò chuyện hiện tại ID Sẵn sàng",
+        "待命",
+        "正在等待当前聊天会话 ID 就绪",
         "idle",
       );
       lastRecallStatus = createUiStatus(
-        "Chờ lệnh",
-        "Đang chờ phiên trò chuyện hiện tại ID Sẵn sàng",
+        "待命",
+        "正在等待当前聊天会话 ID 就绪",
         "idle",
       );
       applyGraphLoadState(GRAPH_LOAD_STATES.LOADING, {
@@ -5740,10 +5828,10 @@ function loadGraphFromChat(options = {}) {
     lastExtractedItems = [];
     lastRecalledItems = [];
     lastInjectionContent = "";
-    runtimeStatus = createUiStatus("Chờ lệnh", "Hiện chưa vào trò chuyện", "idle");
-    lastExtractionStatus = createUiStatus("Chờ lệnh", "Hiện chưa vào trò chuyện", "idle");
-    lastVectorStatus = createUiStatus("Chờ lệnh", "Hiện chưa vào trò chuyện", "idle");
-    lastRecallStatus = createUiStatus("Chờ lệnh", "Hiện chưa vào trò chuyện", "idle");
+    runtimeStatus = createUiStatus("待命", "当前尚未进入聊天", "idle");
+    lastExtractionStatus = createUiStatus("待命", "当前尚未进入聊天", "idle");
+    lastVectorStatus = createUiStatus("待命", "当前尚未进入聊天", "idle");
+    lastRecallStatus = createUiStatus("待命", "当前尚未进入聊天", "idle");
     applyGraphLoadState(GRAPH_LOAD_STATES.NO_CHAT, {
       chatId: "",
       reason: "no-chat",
@@ -5833,26 +5921,26 @@ function loadGraphFromChat(options = {}) {
         context?.chat,
       );
       runtimeStatus = createUiStatus(
-        "Đang tải biểu đồ",
-        "Đã từ tương thích metadata Tạm tải biểu đồ, chờ IndexedDB Xác nhận có thẩm quyền",
+        "图谱加载中",
+        "已从兼容 metadata 暂载图谱，等待 IndexedDB 权威确认",
         "running",
       );
       lastExtractionStatus = createUiStatus(
-        "Chờ lệnh",
-        "Đang tạm tải biểu đồ tương thích, chờ IndexedDB Xác nhận trước khi thực thi trích xuất",
+        "待命",
+        "兼容图谱暂载中，等待 IndexedDB 确认后再执行提取",
         "idle",
       );
       lastVectorStatus = createUiStatus(
-        "Chờ lệnh",
+        "待命",
         currentGraph.vectorIndexState?.lastWarning ||
-          "Đang tạm tải biểu đồ tương thích, chờ IndexedDB Xác nhận trước khi thực thi nhiệm vụ vector",
+          "兼容图谱暂载中，等待 IndexedDB 确认后再执行向量任务",
         "idle",
       );
       lastRecallStatus = createUiStatus(
-        "Chờ lệnh",
+        "待命",
         restoredRecallUi.restored
-          ? "Đã khôi phục hiển thị từ bản ghi gợi nhớ liên tục, chờ IndexedDB Xác nhận có thẩm quyền"
-          : "Đang tạm tải biểu đồ tương thích, chờ IndexedDB Xác nhận trước khi thực thi gợi nhớ",
+          ? "已从持久化召回记录恢复显示，等待 IndexedDB 权威确认"
+          : "兼容图谱暂载中，等待 IndexedDB 确认后再执行召回",
         "idle",
       );
       applyGraphLoadState(GRAPH_LOAD_STATES.LOADING, {
@@ -5910,7 +5998,7 @@ function loadGraphFromChat(options = {}) {
       };
     } catch (error) {
       console.warn(
-        "[ST-BME] Tương thích metadata Đọc biểu đồ thất bại, "sẽ khôi phục IndexedDB":",
+        "[ST-BME] 兼容 metadata 图谱读取失败，将回退 IndexedDB:",
         error,
       );
     }
@@ -6034,7 +6122,7 @@ async function saveGraphToIndexedDb(
       reason: String(reason || "graph-save"),
     };
   } catch (error) {
-    console.warn("[ST-BME] IndexedDB Ghi thất bại, "giữ lại metadata Dự phòng":", error);
+    console.warn("[ST-BME] IndexedDB 写入失败，保留 metadata 兜底:", error);
     updateGraphPersistenceState({
       indexedDbLastError: error?.message || String(error),
       dualWriteLastResult: {
@@ -6220,7 +6308,7 @@ function saveGraphToChat(options = {}) {
 
   if (!isGraphMetadataWriteAllowed()) {
     console.warn(
-      `[ST-BME] Ghi lại biểu đồ đã bị bảo vệ an toàn chặn (chat=${chatId}，state=${graphPersistenceState.loadState}，reason=${reason}）`,
+      `[ST-BME] 图谱写回已被安全保护拦截（chat=${chatId}，state=${graphPersistenceState.loadState}，reason=${reason}）`,
     );
     return queueGraphPersist(reason, revision, { immediate });
   }
@@ -6259,29 +6347,29 @@ function handleGraphShadowSnapshotVisibilityChange() {
   }
 }
 
-// ==================== Quy trình cốt lõi ====================
+// ==================== 核心流程 ====================
 
 const DEFAULT_TRIGGER_KEYWORDS = [
-  "Đột nhiên",
-  "Không ngờ",
-  "Hóa ra",
-  "Thực ra",
-  "Phát hiện",
-  "Phản bội",
-  "Tử vong",
-  "Hồi sinh",
-  "Khôi phục ký ức",
-  "Mất trí nhớ",
-  "Tỏ tình",
-  "Bại lộ",
-  "Bí mật",
-  "Kế hoạch",
-  "Quy tắc",
-  "Khế ước",
-  "Vị trí",
-  "Địa điểm",
-  "Rời đi",
-  "Đến",
+  "突然",
+  "没想到",
+  "原来",
+  "其实",
+  "发现",
+  "背叛",
+  "死亡",
+  "复活",
+  "恢复记忆",
+  "失忆",
+  "告白",
+  "暴露",
+  "秘密",
+  "计划",
+  "规则",
+  "契约",
+  "位置",
+  "地点",
+  "离开",
+  "来到",
 ];
 
 export function getSmartTriggerDecision(chat, lastProcessed, settings) {
@@ -6311,7 +6399,7 @@ export function getSmartTriggerDecision(chat, lastProcessed, settings) {
   );
   if (keywordHits.length > 0) {
     score += Math.min(2, keywordHits.length);
-    reasons.push(`Từ khóa: ${keywordHits.slice(0, 3).join(", ")}`);
+    reasons.push(`关键词: ${keywordHits.slice(0, 3).join(", ")}`);
   }
 
   const customPatterns = String(settings.triggerPatterns || "")
@@ -6323,11 +6411,11 @@ export function getSmartTriggerDecision(chat, lastProcessed, settings) {
       const regex = new RegExp(pattern, "i");
       if (regex.test(combinedText)) {
         score += 2;
-        reasons.push(`Kích hoạt tùy chỉnh: ${pattern}`);
+        reasons.push(`自定义触发: ${pattern}`);
         break;
       }
     } catch {
-      // Bỏ qua regex không hợp lệ, tránh ảnh hưởng đến quy trình chính
+      // 忽略无效正则，避免影响主流程
     }
   }
 
@@ -6337,22 +6425,22 @@ export function getSmartTriggerDecision(chat, lastProcessed, settings) {
   }, 0);
   if (roleSwitchCount >= 2) {
     score += 1;
-    reasons.push("Tương tác qua lại nhiều lượt");
+    reasons.push("多轮往返互动");
   }
 
   const punctuationHits = (combinedText.match(/[!?！？]/g) || []).length;
   if (punctuationHits >= 2) {
     score += 1;
-    reasons.push("Cảm xúc/Xung đột biến động");
+    reasons.push("情绪/冲突波动");
   }
 
   const entityLikeHits =
     combinedText.match(
-      /[A-Z][a-z]{2,}|[\u4e00-\u9fff]{2,6}(Tiên sinh|Tiểu thư|Vương quốc|Thành|Trấn|Thôn|Học viện|Tổ chức|Công ty|Tiểu đội|Quân đoàn)/g,
+      /[A-Z][a-z]{2,}|[\u4e00-\u9fff]{2,6}(先生|小姐|王国|城|镇|村|学院|组织|公司|小队|军团)/g,
     ) || [];
   if (entityLikeHits.length > 0) {
     score += 1;
-    reasons.push("Nghi ngờ thực thể mới/Địa điểm mới");
+    reasons.push("疑似新实体/新地点");
   }
 
   const threshold = Math.max(1, settings.smartTriggerThreshold || 2);
@@ -6434,7 +6522,7 @@ function buildGenerationAfterCommandsRecallInput(type, params = {}, chat) {
     generationType,
   });
 
-  // Đối với history Loại (continue/regenerate/swipe），Phải có chat Tin nhắn người dùng trong
+  // 对于 history 类型（continue/regenerate/swipe），必须有 chat 中的用户消息
   if (generationType !== "normal") {
     if (!Number.isFinite(targetUserMessageIndex)) {
       return {
@@ -6456,10 +6544,10 @@ function buildGenerationAfterCommandsRecallInput(type, params = {}, chat) {
     };
   }
 
-  // Đối với normal Loại:GENERATION_AFTER_COMMANDS Khi kích hoạt, tin nhắn người dùng có thể không ở chat cuối
-  // （ST có thể đã thêm trống assistant tin nhắn). Nếu chat có bất kỳ tin nhắn người dùng nào,
-  // tiếp tục đi buildNormalGenerationRecallInput，nó sẽ thông qua latestUserText dự phòng tìm thấy.
-  // Nếu chat hoàn toàn không có tin nhắn người dùng, thì trì hoãn đến BEFORE_COMBINE_PROMPTS xử lý.
+  // 对于 normal 类型：GENERATION_AFTER_COMMANDS 触发时用户消息可能不在 chat 末尾
+  // （ST 可能已追加空 assistant 消息）。如果 chat 中存在任何用户消息，
+  // 继续走 buildNormalGenerationRecallInput，它会通过 latestUserText 兜底找到。
+  // 如果 chat 中完全没有用户消息，则延迟到 BEFORE_COMBINE_PROMPTS 处理。
   if (!Number.isFinite(targetUserMessageIndex) && !getLatestUserChatMessage(chat)) {
     return {
       generationType,
@@ -6467,9 +6555,17 @@ function buildGenerationAfterCommandsRecallInput(type, params = {}, chat) {
     };
   }
 
-  return buildNormalGenerationRecallInput(chat, {
+  const normalInput = buildNormalGenerationRecallInput(chat, {
     frozenInputSnapshot: params?.frozenInputSnapshot,
   });
+  return normalInput;
+}
+
+function createTrivialRecallSkipSentinel(reason = "") {
+  return {
+    __trivialSkip: true,
+    trivialReason: String(reason || ""),
+  };
 }
 
 function buildNormalGenerationRecallInput(chat, options = {}) {
@@ -6477,9 +6573,9 @@ function buildNormalGenerationRecallInput(chat, options = {}) {
   const tailUserText = lastNonSystemMessage?.is_user
     ? normalizeRecallInputText(lastNonSystemMessage?.mes || "")
     : "";
-  // Khi GENERATION_AFTER_COMMANDS Khi kích hoạt,ST có thể đã thêm trống assistant tin nhắn,
-  // dẫn đến lastNonSystemMessage không phải user。dùng getLatestUserChatMessage quét ngược
-  // định vị tin nhắn người dùng thực sự (với shujuku triển khai tham chiếu nhất quán).
+  // 当 GENERATION_AFTER_COMMANDS 触发时，ST 可能已追加了空 assistant 消息，
+  // 导致 lastNonSystemMessage 不是 user。用 getLatestUserChatMessage 反向扫描
+  // 定位真正的用户消息（与 shujuku 参考实现一致）。
   const latestUserMessage = !tailUserText ? getLatestUserChatMessage(chat) : null;
   const latestUserText = latestUserMessage
     ? normalizeRecallInputText(latestUserMessage?.mes || "")
@@ -6507,7 +6603,7 @@ function buildNormalGenerationRecallInput(chat, options = {}) {
       ? {
           text: sendIntentText,
           source: "send-intent",
-          sourceLabel: "Ý định gửi",
+          sourceLabel: "发送意图",
           reason: tailUserText
             ? "send-intent-overrides-chat-tail"
             : "send-intent-captured",
@@ -6520,7 +6616,7 @@ function buildNormalGenerationRecallInput(chat, options = {}) {
           source: String(
             frozenInputSnapshot?.source || "host-generation-lifecycle",
           ),
-          sourceLabel: "Máy chủ gửi ảnh chụp nhanh",
+          sourceLabel: "宿主发送快照",
           reason: sendIntentText
             ? "host-snapshot-suppressed-by-send-intent"
             : tailUserText
@@ -6533,7 +6629,7 @@ function buildNormalGenerationRecallInput(chat, options = {}) {
       ? {
           text: tailUserText,
           source: "chat-tail-user",
-          sourceLabel: "Tầng người dùng hiện tại",
+          sourceLabel: "当前用户楼层",
           reason:
             sendIntentText || hostSnapshotText
               ? "chat-tail-deprioritized"
@@ -6545,7 +6641,7 @@ function buildNormalGenerationRecallInput(chat, options = {}) {
       ? {
           text: latestUserText,
           source: "chat-latest-user",
-          sourceLabel: "Tin nhắn người dùng gần đây",
+          sourceLabel: "最近用户消息",
           reason:
             sendIntentText || hostSnapshotText || tailUserText
               ? "latest-user-deprioritized"
@@ -6557,7 +6653,7 @@ function buildNormalGenerationRecallInput(chat, options = {}) {
       ? {
           text: textareaText,
           source: "textarea-live",
-          sourceLabel: "Văn bản hiện tại của hộp nhập liệu",
+          sourceLabel: "输入框当前文本",
           reason:
             sendIntentText || hostSnapshotText || tailUserText
               ? "textarea-live-deprioritized"
@@ -6566,8 +6662,31 @@ function buildNormalGenerationRecallInput(chat, options = {}) {
         }
       : null,
   ].filter(Boolean);
+  const activeTrivialSkip = getCurrentGenerationTrivialSkip();
+  if (activeTrivialSkip) {
+    clearPendingRecallSendIntent();
+    clearPendingHostGenerationInputSnapshot();
+    return createTrivialRecallSkipSentinel(activeTrivialSkip.reason);
+  }
+
   const selectedCandidate = sourceCandidates[0] || null;
   if (!selectedCandidate?.text) return null;
+
+  const trivialInputResult = isTrivialUserInput(selectedCandidate.text);
+
+  if (trivialInputResult.trivial) {
+    clearPendingRecallSendIntent();
+    clearPendingHostGenerationInputSnapshot();
+    markCurrentGenerationTrivialSkip({
+      reason: trivialInputResult.reason,
+      chatId: getCurrentChatId(),
+      chatLength: Array.isArray(chat) ? chat.length : 0,
+    });
+    console.info?.(
+      `[ST-BME] trivial-input skip: reason=${trivialInputResult.reason} len=${trivialInputResult.normalizedText.length} hook=build-normal-input`,
+    );
+    return createTrivialRecallSkipSentinel(trivialInputResult.reason);
+  }
 
   return {
     overrideUserMessage: selectedCandidate.text,
@@ -6598,8 +6717,8 @@ function buildHistoryGenerationRecallInput(chat) {
       ? "chat-last-user"
       : "chat-last-user-missing",
     overrideSourceLabel: Number.isFinite(targetUserMessageIndex)
-      ? "Tầng người dùng cuối cùng trong lịch sử"
-      : "Thiếu tầng người dùng trong lịch sử",
+      ? "历史最后用户楼层"
+      : "历史用户楼层缺失",
     includeSyntheticUserMessage: false,
   };
 }
@@ -6791,10 +6910,10 @@ function resolveGenerationRecallDeliveryMode(
     return "immediate";
   }
 
-  // GENERATION_AFTER_COMMANDS: immediate —— await sau khi hoàn tất gợi nhớ trực tiếp thông qua
-  // setExtensionPrompt chèn vào ký ức, với shujuku triển khai tham chiếu nhất quán.
-  // GENERATE_BEFORE_COMBINE_PROMPTS: deferred —— Làm dự phòng, thông qua promptData
-  // rewrite chèn vào khắc phục.
+  // GENERATION_AFTER_COMMANDS: immediate —— await 完召回后直接通过
+  // setExtensionPrompt 注入记忆，与 shujuku 参考实现一致。
+  // GENERATE_BEFORE_COMBINE_PROMPTS: deferred —— 作为兜底，通过 promptData
+  // rewrite 补救注入。
   if (hookName === "GENERATE_BEFORE_COMBINE_PROMPTS") {
     return "deferred";
   }
@@ -7107,18 +7226,19 @@ function clearGenerationRecallTransactionsForChat(
   return removed;
 }
 
-function invalidateRecallAfterHistoryMutation(reason = "Lịch sử trò chuyện đã thay đổi") {
+function invalidateRecallAfterHistoryMutation(reason = "聊天记录已变更") {
   const hadActiveRecall = Boolean(
     isRecalling ||
     (stageAbortControllers.recall &&
       !stageAbortControllers.recall.signal?.aborted),
   );
   if (hadActiveRecall) {
-    abortRecallStageWithReason(`${reason}，Gợi nhớ hiện tại đã bị hủy`);
+    abortRecallStageWithReason(`${reason}，当前召回已取消`);
   }
 
   clearGenerationRecallTransactionsForChat();
   clearRecallInputTracking();
+  clearCurrentGenerationTrivialSkip("history-mutation");
   clearInjectionState({
     preserveRecallStatus: hadActiveRecall,
     preserveRuntimeStatus: hadActiveRecall,
@@ -7126,8 +7246,8 @@ function invalidateRecallAfterHistoryMutation(reason = "Lịch sử trò chuyệ
 
   if (hadActiveRecall) {
     setLastRecallStatus(
-      "Gợi nhớ đã bị hủy",
-      `${reason}，Đang chờ yêu cầu gợi nhớ mới`,
+      "召回已取消",
+      `${reason}，等待新的召回请求`,
       "warning",
       {
         syncRuntime: true,
@@ -7377,7 +7497,7 @@ async function handleExtractionSuccess(
             return {
               shouldRun: true,
               minNewNodes,
-              reason: `Lô này thêm mới ${safeCount} nút, đạt ngưỡng tự động tích hợp ${minNewNodes}`,
+              reason: `本批新增 ${safeCount} 个节点，达到自动整合门槛 ${minNewNodes}`,
               matchedScore: null,
               matchedNodeId: "",
             };
@@ -7388,7 +7508,7 @@ async function handleExtractionSuccess(
               minNewNodes,
               reason:
                 String(analysis.reason || "").trim() ||
-                "Phát hiện rủi ro trùng lặp cao, đã kích hoạt tự động tích hợp",
+                "检测到高重复风险，已触发自动整合",
               matchedScore: Number.isFinite(Number(analysis?.matchedScore))
                 ? Number(analysis.matchedScore)
                 : null,
@@ -7400,7 +7520,7 @@ async function handleExtractionSuccess(
             minNewNodes,
             reason:
               String(analysis?.reason || "").trim() ||
-              `Lô mới thêm này ít và không có rủi ro lặp lại rõ ràng, bỏ qua tự động tích hợp`,
+              `本批新增少且无明显重复风险，跳过自动整合`,
             matchedScore: Number.isFinite(Number(analysis?.matchedScore))
               ? Number(analysis.matchedScore)
               : null,
@@ -7412,7 +7532,7 @@ async function handleExtractionSuccess(
       ? analyzeAutoConsolidationGate
       : async () => ({
           triggered: false,
-          reason: "Lô mới thêm này ít và không có rủi ro lặp lại rõ ràng, bỏ qua tự động tích hợp",
+          reason: "本批新增少且无明显重复风险，跳过自动整合",
           matchedScore: null,
           matchedNodeId: "",
         });
@@ -7432,7 +7552,7 @@ async function handleExtractionSuccess(
               scheduled: false,
               everyN,
               nextExtractionCount: null,
-              reason: "Công tắc nén tự động đã tắt",
+              reason: "自动压缩开关已关闭",
             };
           }
           const remainder = safeCount % everyN;
@@ -7441,7 +7561,7 @@ async function handleExtractionSuccess(
               scheduled: false,
               everyN,
               nextExtractionCount: safeCount + (everyN - remainder),
-              reason: `Hiện tại là thứ ${safeCount} lần trích xuất, chưa đến mỗi ${everyN} chu kỳ nén tự động`,
+              reason: `当前为第 ${safeCount} 次提取，未到每 ${everyN} 次自动压缩周期`,
             };
           }
           return {
@@ -7456,7 +7576,7 @@ async function handleExtractionSuccess(
       ? inspectAutoCompressionCandidates
       : () => ({
           hasCandidates: false,
-          reason: "Đã đến chu kỳ nén tự động, nhưng hiện tại không có nhóm ứng viên nào đạt ngưỡng nén nội bộ",
+          reason: "已到自动压缩周期，但当前没有达到内部压缩阈值的候选组",
         });
   const applyMaintenanceGateNote =
     typeof noteMaintenanceGate === "function"
@@ -7480,16 +7600,16 @@ async function handleExtractionSuccess(
     typeof buildMaintenanceSummary === "function"
       ? buildMaintenanceSummary
       : (action, maintenanceResult, mode = "manual") => {
-          const prefix = mode === "auto" ? "Tự động" : "Thủ công";
+          const prefix = mode === "auto" ? "自动" : "手动";
           switch (String(action || "")) {
             case "compress":
-              return `${prefix}Nén: Tạo mới ${maintenanceResult?.created || 0}，Lưu trữ ${maintenanceResult?.archived || 0}`;
+              return `${prefix}压缩：新建 ${maintenanceResult?.created || 0}，归档 ${maintenanceResult?.archived || 0}`;
             case "consolidate":
-              return `${prefix}Tích hợp: Hợp nhất ${maintenanceResult?.merged || 0}，Bỏ qua ${maintenanceResult?.skipped || 0}，Giữ lại ${maintenanceResult?.kept || 0}，Tiến hóa ${maintenanceResult?.evolved || 0}，Liên kết mới ${maintenanceResult?.connections || 0}，Cập nhật hồi tố ${maintenanceResult?.updates || 0}`;
+              return `${prefix}整合：合并 ${maintenanceResult?.merged || 0}，跳过 ${maintenanceResult?.skipped || 0}，保留 ${maintenanceResult?.kept || 0}，进化 ${maintenanceResult?.evolved || 0}，新链接 ${maintenanceResult?.connections || 0}，回溯更新 ${maintenanceResult?.updates || 0}`;
             case "sleep":
-              return `${prefix}Lãng quên: Lưu trữ ${maintenanceResult?.forgotten || 0} nút`;
+              return `${prefix}遗忘：归档 ${maintenanceResult?.forgotten || 0} 个节点`;
             default:
-              return `${prefix}Bảo trì đã thực thi`;
+              return `${prefix}维护已执行`;
           }
         };
   const cloneMaintenanceSnapshot =
@@ -7500,7 +7620,7 @@ async function handleExtractionSuccess(
     typeof recordMaintenanceAction === "function"
       ? recordMaintenanceAction
       : () => null;
-  throwIfAborted(signal, "Trích xuất đã chấm dứt");
+  throwIfAborted(signal, "提取已终止");
   extractionCount++;
   ensureCurrentGraphRuntimeState();
   currentGraph.historyState.extractionCount = extractionCount;
@@ -7570,14 +7690,14 @@ async function handleExtractionSuccess(
         pushBatchStageArtifact(status, "structural", "consolidation");
       } catch (e) {
         if (isAbortError(e)) throw e;
-        const message = e?.message || String(e) || "Giai đoạn tích hợp ký ức thất bại";
+        const message = e?.message || String(e) || "记忆整合阶段失败";
         setBatchStageOutcome(
           status,
           "structural",
           "partial",
-          `Tích hợp ký ức thất bại: ${message}`,
+          `记忆整合失败: ${message}`,
         );
-        console.error("[ST-BME] Tích hợp ký ức thất bại:", e);
+        console.error("[ST-BME] 记忆整合失败:", e);
       }
     }
   }
@@ -7598,14 +7718,14 @@ async function handleExtractionSuccess(
       pushBatchStageArtifact(status, "semantic", "synopsis");
     } catch (e) {
       if (isAbortError(e)) throw e;
-      const message = e?.message || String(e) || "Giai đoạn tạo tóm tắt thất bại";
+      const message = e?.message || String(e) || "概要生成阶段失败";
       setBatchStageOutcome(
         status,
         "semantic",
         "failed",
-        `Tạo tóm tắt thất bại: ${message}`,
+        `概要生成失败: ${message}`,
       );
-      console.error("[ST-BME] Tạo tóm tắt thất bại:", e);
+      console.error("[ST-BME] 概要生成失败:", e);
     }
   }
 
@@ -7624,14 +7744,14 @@ async function handleExtractionSuccess(
       pushBatchStageArtifact(status, "semantic", "reflection");
     } catch (e) {
       if (isAbortError(e)) throw e;
-      const message = e?.message || String(e) || "Giai đoạn tạo phản tư thất bại";
+      const message = e?.message || String(e) || "反思生成阶段失败";
       setBatchStageOutcome(
         status,
         "semantic",
         "failed",
-        `Tạo phản tư thất bại: ${message}`,
+        `反思生成失败: ${message}`,
       );
-      console.error("[ST-BME] Tạo phản tư thất bại:", e);
+      console.error("[ST-BME] 反思生成失败:", e);
     }
   }
 
@@ -7653,14 +7773,14 @@ async function handleExtractionSuccess(
         pushBatchStageArtifact(status, "semantic", "sleep");
       }
     } catch (e) {
-      const message = e?.message || String(e) || "Giai đoạn chủ động lãng quên thất bại";
+      const message = e?.message || String(e) || "主动遗忘阶段失败";
       setBatchStageOutcome(
         status,
         "semantic",
         "failed",
-        `Chủ động lãng quên thất bại: ${message}`,
+        `主动遗忘失败: ${message}`,
       );
-      console.error("[ST-BME] Chủ động lãng quên thất bại:", e);
+      console.error("[ST-BME] 主动遗忘失败:", e);
     }
   }
 
@@ -7674,7 +7794,7 @@ async function handleExtractionSuccess(
   status.autoCompressionSkippedReason = compressionSchedule.reason || "";
 
   try {
-    throwIfAborted(signal, "Trích xuất đã chấm dứt");
+    throwIfAborted(signal, "提取已终止");
     if (compressionSchedule.scheduled) {
       const compressionInspection = inspectCompressionCandidates(
         currentGraph,
@@ -7684,7 +7804,7 @@ async function handleExtractionSuccess(
       if (!compressionInspection?.hasCandidates) {
         status.autoCompressionSkippedReason =
           String(compressionInspection?.reason || "").trim() ||
-          "Đã đến chu kỳ nén tự động, nhưng hiện tại không có nhóm ứng viên nào đạt ngưỡng nén nội bộ";
+          "已到自动压缩周期，但当前没有达到内部压缩阈值的候选组";
         pushBatchStageArtifact(status, "structural", "compression-skipped");
       } else {
         status.autoCompressionSkippedReason = "";
@@ -7713,20 +7833,20 @@ async function handleExtractionSuccess(
           pushBatchStageArtifact(status, "structural", "compression");
         } else {
           status.autoCompressionSkippedReason =
-            "Đã thử nén tự động, nhưng vòng này không tạo ra thay đổi có thể lưu trữ lâu dài";
+            "已尝试自动压缩，但本轮未产生可持久化变化";
         }
       }
     }
   } catch (error) {
     if (isAbortError(error)) throw error;
-    const message = error?.message || String(error) || "Giai đoạn nén thất bại";
+    const message = error?.message || String(error) || "压缩阶段失败";
     setBatchStageOutcome(
       status,
       "structural",
       "partial",
-      `Giai đoạn nén thất bại: ${message}`,
+      `压缩阶段失败: ${message}`,
     );
-    console.error("[ST-BME] Nén ký ức thất bại:", error);
+    console.error("[ST-BME] 记忆压缩失败:", error);
   }
 
   let vectorSync = null;
@@ -7734,12 +7854,12 @@ async function handleExtractionSuccess(
     vectorSync = await syncVectorState({ signal });
   } catch (error) {
     if (isAbortError(error)) throw error;
-    const message = error?.message || String(error) || "Giai đoạn đồng bộ vector thất bại";
+    const message = error?.message || String(error) || "向量同步阶段失败";
     setBatchStageOutcome(
       status,
       "finalize",
       "failed",
-      `Đồng bộ vector thất bại: ${message}`,
+      `向量同步失败: ${message}`,
     );
     return {
       postProcessArtifacts,
@@ -7752,14 +7872,14 @@ async function handleExtractionSuccess(
   }
 
   if (vectorSync?.aborted) {
-    throw createAbortError(vectorSync.error || "Trích xuất đã chấm dứt");
+    throw createAbortError(vectorSync.error || "提取已终止");
   }
   if (vectorSync?.error) {
     setBatchStageOutcome(
       status,
       "finalize",
       "failed",
-      `Đồng bộ vector thất bại: ${vectorSync.error}`,
+      `向量同步失败: ${vectorSync.error}`,
     );
   } else {
     setBatchStageOutcome(status, "finalize", "success");
@@ -7790,8 +7910,8 @@ async function handleExtractionSuccess(
 function notifyHistoryDirty(dirtyFrom, reason) {
   updateStageNotice(
     "history",
-    "Phát hiện thay đổi lịch sử tầng",
-    `Sẽ từ tầng ${dirtyFrom} Sau đó tự động khôi phục${reason ? `\n${reason}` : ""}`,
+    "检测到楼层历史变化",
+    `将从楼层 ${dirtyFrom} 之后自动恢复${reason ? `\n${reason}` : ""}`,
     "warning",
     {
       persist: true,
@@ -7802,8 +7922,8 @@ function notifyHistoryDirty(dirtyFrom, reason) {
   if (now - lastHistoryWarningAt < 3000) return;
   lastHistoryWarningAt = now;
   toastr.warning(
-    `Phát hiện thay đổi lịch sử tầng, sẽ từ tầng ${dirtyFrom} Sau đó tự động khôi phục biểu đồ`,
-    reason || "ST-BME Bảo vệ khôi phục lịch sử",
+    `检测到楼层历史变化，将从楼层 ${dirtyFrom} 之后自动恢复图谱`,
+    reason || "ST-BME 历史回退保护",
   );
 }
 
@@ -7835,10 +7955,10 @@ function scheduleImmediateHistoryRecovery(
         refreshPanelLiveState();
       })
       .catch((error) => {
-        console.error("[ST-BME] Khôi phục lịch sử do sự kiện kích hoạt thất bại:", error);
+        console.error("[ST-BME] 事件触发的历史恢复失败:", error);
         updateStageNotice(
           "history",
-          "Khôi phục lịch sử thất bại",
+          "历史恢复失败",
           error?.message || String(error),
           "error",
           {
@@ -7846,7 +7966,7 @@ function scheduleImmediateHistoryRecovery(
             persist: false,
           },
         );
-        toastr.error(`Khôi phục lịch sử thất bại: ${error?.message || error}`);
+        toastr.error(`历史恢复失败: ${error?.message || error}`);
       });
   }, delayMs);
 }
@@ -7866,8 +7986,8 @@ function scheduleHistoryMutationRecheck(
 
   updateStageNotice(
     "history",
-    "Phát hiện thay đổi tầng",
-    "Đang chờ trạng thái tầng máy chủ ổn định để đối chiếu lại biểu đồ",
+    "检测到楼层变动",
+    "正在等待宿主楼层状态稳定后重新核对图谱",
     "warning",
     {
       persist: true,
@@ -7944,8 +8064,8 @@ function inspectHistoryMutation(
     chat,
   );
   const metaReason = String(trigger || "").includes("message-deleted")
-    ? `${trigger} Siêu dữ liệu phát hiện thay đổi ranh giới xóa`
-    : `${trigger} Siêu dữ liệu phát hiện thay đổi tầng`;
+    ? `${trigger} 元数据检测到删除边界变动`
+    : `${trigger} 元数据检测到楼层变动`;
   if (
     metaDetection &&
     Number.isFinite(metaDetection.floor) &&
@@ -8026,7 +8146,7 @@ async function prepareVectorStateForReplay(
         if (isAbortError(error)) {
           throw error;
         }
-        console.warn("[ST-BME] Dọn dẹp chỉ mục vector backend thất bại, "tiếp tục khôi phục cục bộ":", error);
+        console.warn("[ST-BME] 清理后端向量索引失败，继续本地恢复:", error);
       }
       currentGraph.vectorIndexState.hashToNodeId = {};
       currentGraph.vectorIndexState.nodeToHash = {};
@@ -8042,8 +8162,8 @@ async function prepareVectorStateForReplay(
       currentGraph.vectorIndexState.pendingRepairFromFloor = 0;
     }
     currentGraph.vectorIndexState.lastWarning = skipBackendPurge
-      ? "Sau khi khôi phục lịch sử cần sửa chữa chỉ mục vector backend của hậu tố bị ảnh hưởng"
-      : "Sau khi khôi phục lịch sử cần tái tạo chỉ mục vector backend";
+      ? "历史恢复后需要修复受影响后缀的后端向量索引"
+      : "历史恢复后需要重建后端向量索引";
     return;
   }
 
@@ -8055,7 +8175,7 @@ async function prepareVectorStateForReplay(
     currentGraph.vectorIndexState.dirtyReason = "history-recovery-reset";
     currentGraph.vectorIndexState.pendingRepairFromFloor = 0;
     currentGraph.vectorIndexState.lastWarning =
-      "Sau khi khôi phục lịch sử cần nhúng lại vector trò chuyện hiện tại";
+      "历史恢复后需要重嵌当前聊天向量";
   }
 }
 
@@ -8105,7 +8225,7 @@ async function replayExtractionFromHistory(
   let replayedBatches = 0;
 
   while (true) {
-    throwIfAborted(signal, "Khôi phục lịch sử đã chấm dứt");
+    throwIfAborted(signal, "历史恢复已终止");
     assertRecoveryChatStillActive(expectedChatId, "replay-loop");
     const pendingAssistantTurns = getAssistantTurns(chat).filter(
       (index) => index > getLastProcessedAssistantFloor(),
@@ -8129,7 +8249,7 @@ async function replayExtractionFromHistory(
       throw new Error(
         batchResult.error ||
           batchResult?.result?.error ||
-          "Xuất hiện lỗi trích xuất trong quá trình phát lại khôi phục lịch sử",
+          "历史恢复回放过程中出现提取失败",
       );
     }
 
@@ -8186,8 +8306,8 @@ function applyRecoveryPlanToVectorState(
         }
       : null;
   vectorState.lastWarning = recoveryPlan?.legacyGapFallback
-    ? "Khôi phục lịch sử phát hiện legacy-gap，Chỉ mục vector cần được sửa chữa theo hậu tố bị ảnh hưởng"
-    : "Sau khi khôi phục lịch sử cần sửa chữa chỉ mục vector của hậu tố bị ảnh hưởng";
+    ? "历史恢复检测到 legacy-gap，向量索引需按受影响后缀修复"
+    : "历史恢复后需要修复受影响后缀的向量索引";
 }
 
 async function rollbackGraphForReroll(targetFloor, context = getContext()) {
@@ -8213,7 +8333,7 @@ async function rollbackGraphForReroll(targetFloor, context = getContext()) {
   if (!recoveryPoint) {
     return buildRerollFailure(
       "unavailable",
-      "Không tìm thấy điểm khôi phục khả dụng, không thể trích xuất lại an toàn. Vui lòng thực hiện khôi phục lịch sử một lần hoặc trích xuất lại lô sớm hơn trước.",
+      "未找到可用的回滚点，无法安全重新提取。请先执行一次历史恢复或重新提取更早的批次。",
       {
         resultCode: "reroll.rollback.unavailable",
       },
@@ -8244,7 +8364,7 @@ async function rollbackGraphForReroll(targetFloor, context = getContext()) {
           path: "reverse-journal",
           affectedBatchCount,
           detectionSource: "manual-reroll",
-          reason: `Kiểm tra tính toàn vẹn của kế hoạch khôi phục thất bại: ${invalidReason}`,
+          reason: `回滚计划完整性校验失败: ${invalidReason}`,
           debugReason: `reroll-rollback-plan-invalid:${invalidReason}`,
           resultCode: "reroll.rollback.plan-invalid",
           invalidReason,
@@ -8254,7 +8374,7 @@ async function rollbackGraphForReroll(targetFloor, context = getContext()) {
       refreshPanelLiveState();
       return buildRerollFailure(
         "reverse-journal-rejected",
-        `Kiểm tra tính toàn vẹn của kế hoạch khôi phục thất bại: ${invalidReason}`,
+        `回滚计划完整性校验失败: ${invalidReason}`,
         {
           affectedBatchCount,
           resultCode: "reroll.rollback.plan-invalid",
@@ -8298,7 +8418,7 @@ async function rollbackGraphForReroll(targetFloor, context = getContext()) {
         path: recoveryPath,
         affectedBatchCount,
         detectionSource: "manual-reroll",
-        reason: `Đường dẫn khôi phục không được hỗ trợ: ${recoveryPath}`,
+        reason: `不支持的回滚路径: ${recoveryPath}`,
         debugReason: `reroll-rollback-unsupported:${recoveryPath}`,
         resultCode: "reroll.rollback.path-unsupported",
       },
@@ -8307,7 +8427,7 @@ async function rollbackGraphForReroll(targetFloor, context = getContext()) {
     refreshPanelLiveState();
     return buildRerollFailure(
       recoveryPath,
-      `Đường dẫn khôi phục không được hỗ trợ: ${recoveryPath}`,
+      `不支持的回滚路径: ${recoveryPath}`,
       {
         affectedBatchCount,
         resultCode: "reroll.rollback.path-unsupported",
@@ -8400,10 +8520,10 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
 
   updateStageNotice(
     "history",
-    "Đang khôi phục lịch sử",
+    "历史恢复中",
     Number.isFinite(initialDirtyFrom)
-      ? `Tầng bắt đầu bị ảnh hưởng ${initialDirtyFrom} · Đang khôi phục và phát lại`
-      : "Đang khôi phục và phát lại hậu tố bị ảnh hưởng",
+      ? `受影响起点楼层 ${initialDirtyFrom} · 正在回滚并重放`
+      : "正在回滚并重放受影响后缀",
     "running",
     {
       persist: true,
@@ -8412,7 +8532,7 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
   );
 
   try {
-    throwIfAborted(historySignal, "Khôi phục lịch sử đã chấm dứt");
+    throwIfAborted(historySignal, "历史恢复已终止");
     const recoveryPoint = findJournalRecoveryPoint(
       currentGraph,
       initialDirtyFrom,
@@ -8508,14 +8628,14 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
     saveGraphToChat({ reason: "history-recovery-complete" });
     refreshPanelLiveState();
     settleExtractionStatusAfterHistoryRecovery(
-      "Trích xuất hoàn tất",
-      `Phát lại khôi phục lịch sử ${replayedBatches} Lô`,
+      "提取完成",
+      `历史恢复回放 ${replayedBatches} 批`,
       "success",
     );
     updateStageNotice(
       "history",
-      usedFullRebuild ? "Khôi phục lịch sử hoàn tất (tái tạo toàn bộ)" : "Khôi phục lịch sử hoàn tất",
-      `path ${recoveryPath} · Tầng bắt đầu ${initialDirtyFrom} · Bị ảnh hưởng ${affectedBatchCount} Lô · Phát lại ${replayedBatches} Lô`,
+      usedFullRebuild ? "历史恢复完成（全量重建）" : "历史恢复完成",
+      `path ${recoveryPath} · 起点楼层 ${initialDirtyFrom} · 受影响 ${affectedBatchCount} 批 · 回放 ${replayedBatches} 批`,
       usedFullRebuild ? "warning" : "success",
       {
         busy: false,
@@ -8525,8 +8645,8 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
 
     toastr.success(
       usedFullRebuild
-        ? "Thay đổi lịch sử đã kích hoạt tái tạo toàn bộ"
-        : "Thay đổi lịch sử đã hoàn tất khôi phục hậu tố bị ảnh hưởng",
+        ? "历史变化已触发全量重建"
+        : "历史变化已完成受影响后缀恢复",
     );
     return true;
   } catch (error) {
@@ -8542,7 +8662,7 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
             "hash-recheck",
           affectedBatchCount,
           replayedBatchCount: replayedBatches,
-          reason: error?.message || "Đã chấm dứt thủ công quy trình khôi phục hiện tại",
+          reason: error?.message || "已手动终止当前恢复流程",
           debugReason: `history-recovery-aborted:${recoveryPath}`,
           resultCode: "history.recovery.aborted",
         }),
@@ -8554,14 +8674,14 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
       currentGraph.vectorIndexState.dirty = false;
       currentGraph.vectorIndexState.dirtyReason = "";
       settleExtractionStatusAfterHistoryRecovery(
-        "Trích xuất đã chấm dứt",
-        error?.message || "Khôi phục lịch sử đã chấm dứt",
+        "提取已终止",
+        error?.message || "历史恢复已终止",
         "warning",
       );
       updateStageNotice(
         "history",
-        "Khôi phục lịch sử đã chấm dứt",
-        error?.message || "Đã chấm dứt thủ công quy trình khôi phục hiện tại",
+        "历史恢复已终止",
+        error?.message || "已手动终止当前恢复流程",
         "warning",
         {
           busy: false,
@@ -8571,7 +8691,7 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
       saveGraphToChat({ reason: "history-recovery-aborted" });
       return false;
     }
-    console.error("[ST-BME] Khôi phục lịch sử thất bại, "thử tái tạo toàn bộ":", error);
+    console.error("[ST-BME] 历史恢复失败，尝试全量重建:", error);
 
     try {
       currentGraph = normalizeGraphRuntimeState(createEmptyGraph(), chatId);
@@ -8596,7 +8716,7 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
             "hash-recheck",
           affectedBatchCount,
           replayedBatchCount: replayedBatches,
-          reason: `Dự phòng tái tạo toàn bộ sau khi khôi phục thất bại: ${error?.message || error}`,
+          reason: `恢复失败后兜底全量重建: ${error?.message || error}`,
           debugReason: `history-recovery-fallback-full-rebuild:${recoveryPath}`,
           resultCode: "history.recovery.fallback-full-rebuild",
         }),
@@ -8605,21 +8725,21 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
       saveGraphToChat({ reason: "history-recovery-fallback-rebuild" });
       refreshPanelLiveState();
       settleExtractionStatusAfterHistoryRecovery(
-        "Trích xuất hoàn tất",
-        `Khôi phục lịch sử đã thoái hóa thành tái tạo toàn bộ, phát lại ${replayedBatches} Lô`,
+        "提取完成",
+        `历史恢复已退化为全量重建，回放 ${replayedBatches} 批`,
         "warning",
       );
       updateStageNotice(
         "history",
-        "Khôi phục lịch sử đã thoái hóa thành tái tạo toàn bộ",
-        `path full-rebuild · Tầng bắt đầu ${initialDirtyFrom} · Phát lại ${replayedBatches} Lô`,
+        "历史恢复已退化为全量重建",
+        `path full-rebuild · 起点楼层 ${initialDirtyFrom} · 回放 ${replayedBatches} 批`,
         "warning",
         {
           busy: false,
           persist: false,
         },
       );
-      toastr.warning("Khôi phục lịch sử đã thoái hóa thành tái tạo toàn bộ");
+      toastr.warning("历史恢复已退化为全量重建");
       return true;
     } catch (fallbackError) {
       currentGraph.historyState.lastRecoveryResult = buildRecoveryResult(
@@ -8642,13 +8762,13 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
       saveGraphToChat({ reason: "history-recovery-failed" });
       refreshPanelLiveState();
       settleExtractionStatusAfterHistoryRecovery(
-        "Trích xuất thất bại",
+        "提取失败",
         fallbackError?.message || String(fallbackError),
         "error",
       );
       updateStageNotice(
         "history",
-        "Khôi phục lịch sử thất bại",
+        "历史恢复失败",
         fallbackError?.message || String(fallbackError),
         "error",
         {
@@ -8656,7 +8776,7 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
           persist: false,
         },
       );
-      toastr.error(`Khôi phục lịch sử thất bại: ${fallbackError?.message || fallbackError}`);
+      toastr.error(`历史恢复失败: ${fallbackError?.message || fallbackError}`);
       return false;
     }
   } finally {
@@ -8675,7 +8795,7 @@ async function recoverHistoryIfNeeded(trigger = "history-recovery") {
 }
 
 function settleExtractionStatusAfterHistoryRecovery(
-  text = "Trích xuất hoàn tất",
+  text = "提取完成",
   meta = "",
   level = "success",
 ) {
@@ -8689,7 +8809,7 @@ function settleExtractionStatusAfterHistoryRecovery(
 
   const currentText = String(statusSnapshot.text || "");
   const currentLevel = String(statusSnapshot.level || "");
-  if (currentText !== "AI Đang tạo" && currentLevel !== "running") {
+  if (currentText !== "AI 生成中" && currentLevel !== "running") {
     return;
   }
   setLastExtractionStatus(text, meta, level, {
@@ -8699,7 +8819,7 @@ function settleExtractionStatusAfterHistoryRecovery(
 }
 
 /**
- * Đường ống trích xuất: Xử lý tầng trò chuyện chưa trích xuất
+ * 提取管线：处理未提取的对话楼层
  */
 async function runExtraction() {
   return await runExtractionController({
@@ -8843,10 +8963,14 @@ async function runPlannerRecallForEna({
   disableLlmRecall = false,
 } = {}) {
   const userMessage = normalizeRecallInputText(rawUserInput || "");
-  if (!userMessage) {
+  const trivialInputResult = isTrivialUserInput(userMessage);
+  if (trivialInputResult.trivial) {
+    console.info?.(
+      `[ST-BME] trivial-input skip: reason=${trivialInputResult.reason} len=${trivialInputResult.normalizedText.length} hook=ena-planner`,
+    );
     return {
       ok: false,
-      reason: "empty-user-input",
+      reason: `trivial-user-input:${trivialInputResult.reason}`,
       memoryBlock: "",
       recentMessages: [],
       result: null,
@@ -8952,7 +9076,7 @@ async function runPlannerRecallForEna({
 }
 
 /**
- * Đường ống gợi nhớ: Truy xuất và chèn vào ký ức
+ * 召回管线：检索并注入记忆
  */
 async function runRecall(options = {}) {
   return await runRecallController(
@@ -9004,7 +9128,7 @@ async function runRecall(options = {}) {
   );
 }
 
-// ==================== Hook sự kiện ====================
+// ==================== 事件钩子 ====================
 
 function onChatChanged() {
   if (typeof clearMessageHideState === "function") {
@@ -9018,6 +9142,7 @@ function onChatChanged() {
     clearPendingAutoExtraction,
     clearPendingGraphLoadRetry,
     clearPendingHistoryMutationChecks,
+    clearCurrentGenerationTrivialSkip,
     clearRecallInputTracking,
     clearTimeout,
     dismissAllStageNotices,
@@ -9090,6 +9215,7 @@ function onMessageSent(messageId) {
   const result = onMessageSentController(
     {
       getContext,
+      isTrivialUserInput,
       recordRecallSentUserMessage,
       refreshPersistedRecallMessageUi: schedulePersistedRecallMessageUiRefresh,
     },
@@ -9173,11 +9299,17 @@ function onGenerationStarted(type, params = {}, dryRun = false) {
   return onGenerationStartedController(
     {
       clearDryRunPromptPreview,
+      clearCurrentGenerationTrivialSkip,
+      clearPendingHostGenerationInputSnapshot,
+      clearPendingRecallSendIntent,
       freezeHostGenerationInputSnapshot,
+      getContext,
       getPendingRecallSendIntent: () => pendingRecallSendIntent,
       getSendTextareaValue,
       isFreshRecallInputRecord,
+      isTrivialUserInput,
       markDryRunPromptPreview,
+      markCurrentGenerationTrivialSkip,
       normalizeRecallInputText,
     },
     type,
@@ -9254,6 +9386,7 @@ async function onBeforeCombinePrompts(promptData = null) {
 function onMessageReceived(messageId = null, type = "") {
   const result = onMessageReceivedController({
     console,
+    consumeCurrentGenerationTrivialSkip,
     createRecallInputRecord,
     getContext,
     getCurrentGraph: () => currentGraph,
@@ -9293,7 +9426,7 @@ function onMessageReceived(messageId = null, type = "") {
   return result;
 }
 
-// ==================== UI Thao tác ====================
+// ==================== UI 操作 ====================
 
 async function onViewGraph() {
   return await onViewGraphController({
@@ -9576,7 +9709,7 @@ async function onReembedDirect() {
   });
 }
 
-// ==================== Khởi tạo ====================
+// ==================== 初始化 ====================
 
 (async function init() {
   await loadServerSettings();
@@ -9589,7 +9722,7 @@ async function onReembedDirect() {
   autoSyncOnVisibility(buildBmeSyncRuntimeOptions());
   scheduleMessageHideApply("init", 180);
 
-  // Đăng ký hook sự kiện
+  // 注册事件钩子
   registerCoreEventHooksController({
     console,
     eventSource,
@@ -9615,7 +9748,7 @@ async function onReembedDirect() {
     setCoreEventBindingState,
   });
 
-  // Tải biểu đồ của cuộc trò chuyện hiện tại
+  // 加载当前聊天的图谱
   scheduleBmeIndexedDbTask(async () => {
     const syncResult = await syncBmeChatManagerWithCurrentChat("initial-load");
     if (!syncResult?.chatId) {
@@ -9633,7 +9766,7 @@ async function onReembedDirect() {
     });
   });
 
-  // ==================== Khởi tạo bảng điều khiển ====================
+  // ==================== 操控面板初始化 ====================
 
   await initializePanelBridgeController({
     $,
@@ -9699,6 +9832,7 @@ async function onReembedDirect() {
     await initEnaPlanner({
       getContext,
       getExtensionPath: () => `scripts/extensions/third-party/${MODULE_NAME}`,
+      isTrivialUserInput,
       preparePlannerRecallHandoff,
       runPlannerRecallForEna,
     });
@@ -9706,5 +9840,5 @@ async function onReembedDirect() {
   } catch (error) {
     console.warn("[ST-BME] Ena Planner module load failed:", error);
   }
-  console.log("[ST-BME] Khởi tạo hoàn tất");
+  console.log("[ST-BME] 初始化完成");
 })();

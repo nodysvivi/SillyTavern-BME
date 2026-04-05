@@ -1,10 +1,10 @@
-// ST-BME: UI Nhà máy trạng thái, hàm công cụ thuần túy
-// Các hàm trong mô-đun này đều không phụ thuộc vào index.js Trạng thái có thể thay đổi cấp mô-đun,
-// có thể được index.js và các mô-đun khác nhập vào một cách an toàn.
+// ST-BME: UI 状态工厂、纯工具函数
+// 此模块中的函数均不依赖 index.js 模块级可变状态，
+// 可被 index.js 及其他模块安全导入。
 import { sanitizePlannerMessageText } from "./planner-tag-utils.js";
 
 // ═══════════════════════════════════════════════════════════
-// Hằng số
+// 常量
 // ═══════════════════════════════════════════════════════════
 
 export const BATCH_STAGE_ORDER = ["core", "structural", "semantic", "finalize"];
@@ -15,12 +15,12 @@ export const BATCH_STAGE_SEVERITY = {
 };
 
 // ═══════════════════════════════════════════════════════════
-// UI Nhà máy trạng thái
+// UI 状态工厂
 // ═══════════════════════════════════════════════════════════
 
-export function createUiStatus(text = "Chờ lệnh", meta = "", level = "idle") {
+export function createUiStatus(text = "待命", meta = "", level = "idle") {
   return {
-    text: String(text || "Chờ lệnh"),
+    text: String(text || "待命"),
     meta: String(meta || ""),
     level,
     updatedAt: Date.now(),
@@ -31,7 +31,7 @@ export function createGraphPersistenceState() {
   return {
     loadState: "no-chat",
     chatId: "",
-    reason: "Hiện tại chưa vào cuộc trò chuyện",
+    reason: "当前尚未进入聊天",
     attemptIndex: 0,
     revision: 0,
     lastPersistedRevision: 0,
@@ -86,7 +86,7 @@ export function createRecallRunResult(status = "completed", extra = {}) {
 }
 
 // ═══════════════════════════════════════════════════════════
-// Trạng thái hàng loạt
+// 批次状态
 // ═══════════════════════════════════════════════════════════
 
 export function createBatchStageStatus(stage, consistency = "strong") {
@@ -104,7 +104,7 @@ export function createBatchStageStatus(stage, consistency = "strong") {
  * @param {object} opts
  * @param {number[]} opts.processedRange
  * @param {number}   opts.extractionCountBefore
- * @param {number}   [opts.extractionCountAfter] — Nếu không được cung cấp,fallback là extractionCountBefore
+ * @param {number}   [opts.extractionCountAfter] — 如未提供，fallback 为 extractionCountBefore
  */
 export function createBatchStatusSkeleton({
   processedRange,
@@ -164,7 +164,7 @@ export function pushBatchStageArtifact(status, stage, artifact) {
 
 /**
  * @param {object} status
- * @param {number} [currentExtractionCount] — truyền vào của bên gọi extractionCount
+ * @param {number} [currentExtractionCount] — 传入调用方的 extractionCount
  */
 export function finalizeBatchStatus(status, currentExtractionCount) {
   const stages = status?.stages || {};
@@ -205,7 +205,7 @@ export function finalizeBatchStatus(status, currentExtractionCount) {
 }
 
 // ═══════════════════════════════════════════════════════════
-// Ánh xạ thuần túy / Biến đổi thuần túy
+// 纯映射 / 纯变换
 // ═══════════════════════════════════════════════════════════
 
 export function normalizeStageNoticeLevel(level = "info") {
@@ -219,13 +219,13 @@ export function normalizeStageNoticeLevel(level = "info") {
 export function getStageNoticeTitle(stage) {
   switch (stage) {
     case "extraction":
-      return "ST-BME Trích xuất";
+      return "ST-BME 提取";
     case "vector":
-      return "ST-BME Vector";
+      return "ST-BME 向量";
     case "recall":
-      return "ST-BME Gợi nhớ";
+      return "ST-BME 召回";
     case "history":
-      return "ST-BME Khôi phục lịch sử";
+      return "ST-BME 历史恢复";
     default:
       return "ST-BME";
   }
@@ -314,13 +314,63 @@ export function formatRecallContextLine(message) {
 }
 
 // ═══════════════════════════════════════════════════════════
-// Văn bản / Giá trị số Công cụ
+// 文本 / 数值 工具
 // ═══════════════════════════════════════════════════════════
 
 export function normalizeRecallInputText(value) {
   return String(value ?? "")
     .replace(/\r\n/g, "\n")
     .trim();
+}
+
+const TRIVIAL_INPUT_MIN_TOKENS = 2;
+const TRIVIAL_INPUT_CJK_TOKEN_REGEX =
+  /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}/gu;
+
+function estimateTrivialInputTokens(text = "") {
+  const normalized = normalizeRecallInputText(text);
+  if (!normalized) return 0;
+
+  const cjkMatches = normalized.match(TRIVIAL_INPUT_CJK_TOKEN_REGEX) || [];
+  const nonCjkText = normalized.replace(TRIVIAL_INPUT_CJK_TOKEN_REGEX, " ");
+  const wordTokens = nonCjkText
+    .split(/\s+/)
+    .filter(Boolean);
+
+  return cjkMatches.length + wordTokens.length;
+}
+
+export function isTrivialUserInput(text) {
+  const normalizedText = normalizeRecallInputText(text);
+  if (!normalizedText) {
+    return {
+      trivial: true,
+      reason: "empty",
+      normalizedText,
+    };
+  }
+
+  if (normalizedText.startsWith("/")) {
+    return {
+      trivial: true,
+      reason: "slash-command",
+      normalizedText,
+    };
+  }
+
+  if (estimateTrivialInputTokens(normalizedText) < TRIVIAL_INPUT_MIN_TOKENS) {
+    return {
+      trivial: true,
+      reason: "under-min-tokens",
+      normalizedText,
+    };
+  }
+
+  return {
+    trivial: false,
+    reason: "",
+    normalizedText,
+  };
 }
 
 export function hashRecallInput(text) {

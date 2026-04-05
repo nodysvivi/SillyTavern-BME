@@ -56,7 +56,7 @@ function getDefaultSettings(options = {}) {
         skipIfPlotPresent: true,
 
         // Chat history: tags to strip from AI responses (besides <think>)
-        chatExcludeTags: ['Tùy chọn hành động', 'UpdateVariable', 'StatusPlaceHolderImpl'],
+        chatExcludeTags: ['行动选项', 'UpdateVariable', 'StatusPlaceHolderImpl'],
 
         // Worldbook: always read character-linked lorebooks by default
         // User can also opt-in to include global worldbooks
@@ -326,7 +326,7 @@ function formatCharCardBlock(charObj) {
     const scenario = charObj?.scenario ?? '';
 
     const parts = [];
-    parts.push(`【Thẻ nhân vật】${name}`.trim());
+    parts.push(`【角色卡】${name}`.trim());
     if (description) parts.push(`【description】\n${description}`);
     if (personality) parts.push(`【personality】\n${personality}`);
     if (scenario) parts.push(`【scenario】\n${scenario}`);
@@ -771,7 +771,7 @@ function buildEjsContext() {
             }
             val = cur ?? '';
         }
-        // Chuyển đổi giá trị boolean dạng chuỗi thành giá trị boolean thực
+        // 字符串布尔值转为真正的布尔值
         if (val === 'false' || val === 'False' || val === 'FALSE') return false;
         if (val === 'true' || val === 'True' || val === 'TRUE') return true;
         return val;
@@ -794,12 +794,12 @@ function buildEjsContext() {
 function renderEjsTemplate(template, ctx, templateLabel = '') {
     const labelSuffix = templateLabel ? ` (${templateLabel})` : '';
 
-    // Try window['ejs first'] (ST loads this library)
+    // Try window.ejs first (ST loads this library)
     if (window.ejs?.render) {
         try {
             return window.ejs.render(template, ctx, { async: false });
         } catch (e) {
-            console.warn(`[EnaPlanner] EJS render failed${labelSuffix}, "template returned as-is":`, e?.message);
+            console.warn(`[EnaPlanner] EJS render failed${labelSuffix}, template returned as-is:`, e?.message);
             return template;
         }
     }
@@ -937,9 +937,9 @@ function filterPlannerPreview(rawPartial) {
  */
 async function callPlanner(messages, options = {}) {
     const s = ensureSettings();
-    if (!s.api.baseUrl) throw new Error('Chưa cấu hình API URL');
-    if (!s.api.apiKey) throw new Error('Chưa cấu hình API KEY');
-    if (!s.api.model) throw new Error('Chưa chọn mô hình');
+    if (!s.api.baseUrl) throw new Error('未配置 API URL');
+    if (!s.api.apiKey) throw new Error('未配置 API KEY');
+    if (!s.api.model) throw new Error('未选择模型');
 
     const url = buildUrl('/chat/completions');
 
@@ -978,7 +978,7 @@ async function callPlanner(messages, options = {}) {
 
         if (!res.ok) {
             const text = await res.text().catch(() => '');
-            throw new Error(`Yêu cầu lập kế hoạch thất bại: ${res.status} ${text}`.slice(0, 500));
+            throw new Error(`规划请求失败: ${res.status} ${text}`.slice(0, 500));
         }
 
         if (!s.api.stream) {
@@ -1022,7 +1022,7 @@ async function callPlanner(messages, options = {}) {
         return full;
     } catch (err) {
         if (controller.signal.aborted || err?.name === 'AbortError') {
-            throw new Error(`Yêu cầu lập kế hoạch hết hạn (>${Math.floor(PLANNER_REQUEST_TIMEOUT_MS / 1000)}s）`);
+            throw new Error(`规划请求超时（>${Math.floor(PLANNER_REQUEST_TIMEOUT_MS / 1000)}s）`);
         }
         throw err;
     } finally {
@@ -1032,8 +1032,8 @@ async function callPlanner(messages, options = {}) {
 
 async function fetchModelsForUi() {
     const s = ensureSettings();
-    if (!s.api.baseUrl) throw new Error('Vui lòng điền trước API URL');
-    if (!s.api.apiKey) throw new Error('Vui lòng điền trước API KEY');
+    if (!s.api.baseUrl) throw new Error('请先填写 API URL');
+    if (!s.api.apiKey) throw new Error('请先填写 API KEY');
     const url = buildUrl('/models');
     const res = await fetch(url, {
         method: 'GET',
@@ -1044,7 +1044,7 @@ async function fetchModelsForUi() {
     });
     if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new Error(`Tải mô hình thất bại: ${res.status} ${text}`.slice(0, 300));
+        throw new Error(`拉取模型失败: ${res.status} ${text}`.slice(0, 300));
     }
     const data = await res.json();
     const list = Array.isArray(data?.data) ? data.data : [];
@@ -1052,28 +1052,28 @@ async function fetchModelsForUi() {
 }
 
 async function debugWorldbookForUi() {
-    let out = 'Đang chẩn đoán việc đọc Worldbook...\n';
+    let out = '正在诊断世界书读取...\n';
     const charWb = await getCharacterWorldbooks();
-    out += `Tên Worldbook nhân vật: ${JSON.stringify(charWb)}\n`;
+    out += `角色世界书名称: ${JSON.stringify(charWb)}\n`;
     const globalWb = await getGlobalWorldbooks();
-    out += `Tên Worldbook toàn cục: ${JSON.stringify(globalWb)}\n`;
+    out += `全局世界书名称: ${JSON.stringify(globalWb)}\n`;
     const all = [...new Set([...charWb, ...globalWb])];
     for (const name of all) {
         const data = await getWorldbookData(name);
         const count = data?.entries?.length ?? 0;
         const enabled = data?.entries?.filter(e => !e?.disable && !e?.disabled)?.length ?? 0;
-        out += `  "${name}": ${count} Mục, ${enabled} Đã bật\n`;
+        out += `  "${name}": ${count} 条目, ${enabled} 已启用\n`;
     }
     if (!all.length) {
-        out += '⚠️ Không tìm thấy bất kỳ Worldbook nào. Vui lòng kiểm tra xem thẻ nhân vật đã liên kết với Worldbook chưa.\n';
+        out += '⚠️ 未找到任何世界书。请检查角色卡是否绑定了世界书。\n';
         const charObj = getCurrentCharSafe();
-        out += `charObj Tồn tại: ${!!charObj}\n`;
+        out += `charObj存在: ${!!charObj}\n`;
         if (charObj) {
             out += `charObj.world: ${charObj?.world}\n`;
             out += `charObj.data.extensions.world: ${charObj?.data?.extensions?.world}\n`;
         }
         const ctx = getContextSafe();
-        out += `ctx Tồn tại: ${!!ctx}\n`;
+        out += `ctx存在: ${!!ctx}\n`;
         if (ctx) {
             out += `ctx.characterId: ${ctx?.characterId}\n`;
             out += `ctx.this_chid: ${ctx?.this_chid}\n`;
@@ -1087,7 +1087,7 @@ function debugCharForUi() {
     if (!charObj) {
         const ctx = getContextSafe();
         return [
-            '⚠️ Không phát hiện thấy nhân vật.',
+            '⚠️ 未检测到角色。',
             `ctx: ${!!ctx}, ctx.characterId: ${ctx?.characterId}, ctx.this_chid: ${ctx?.this_chid}`,
             `window.this_chid: ${window.this_chid}`,
             `window.characters count: ${window.characters?.length ?? 'N/A'}`
@@ -1095,11 +1095,11 @@ function debugCharForUi() {
     }
     const block = formatCharCardBlock(charObj);
     return [
-        `Tên nhân vật: ${charObj?.name}`,
-        `desc Độ dài: ${(charObj?.description ?? '').length}`,
-        `personality Độ dài: ${(charObj?.personality ?? '').length}`,
-        `scenario Độ dài: ${(charObj?.scenario ?? '').length}`,
-        `world: ${charObj?.world ?? charObj?.data?.extensions?.world ?? '(Không có)'}`,
+        `角色名: ${charObj?.name}`,
+        `desc长度: ${(charObj?.description ?? '').length}`,
+        `personality长度: ${(charObj?.personality ?? '').length}`,
+        `scenario长度: ${(charObj?.scenario ?? '').length}`,
+        `world: ${charObj?.world ?? charObj?.data?.extensions?.world ?? '(无)'}`,
         `---\n${block.slice(0, 500)}...`
     ].join('\n');
 }
@@ -1204,7 +1204,7 @@ async function buildPlannerMessages(rawUserInput) {
     if (String(plots).trim()) messages.push({ role: 'system', content: plots });
 
     // 6) User input (with friendly framing)
-    const userMsgContent = `Dưới đây là lệnh mới nhất của người chơi nhé~:\n[${userInput}]`;
+    const userMsgContent = `以下是玩家的最新指令哦~:\n[${userInput}]`;
     messages.push({ role: 'user', content: userMsgContent });
 
     // Extra user blocks before user message
@@ -1274,6 +1274,10 @@ async function runPlanningOnce(rawUserInput, silent = false, options = {}) {
 function getSendTextarea() { return document.getElementById('send_textarea'); }
 function getSendButton() { return document.getElementById('send_but') || document.getElementById('send_button'); }
 
+function isTrivialPlannerInput(text) {
+    return _bmeRuntime?.isTrivialUserInput?.(text)?.trivial === true;
+}
+
 function shouldInterceptNow() {
     const s = ensureSettings();
     if (!s.enabled || state.isPlanning) return false;
@@ -1281,6 +1285,7 @@ function shouldInterceptNow() {
     if (!ta) return false;
     const txt = String(ta.value ?? '').trim();
     if (!txt) return false;
+    if (isTrivialPlannerInput(txt)) return false;
     if (state.bypassNextSend) return false;
     if (s.skipIfPlotPresent && /<plot\b/i.test(txt)) return false;
     return true;
@@ -1293,12 +1298,13 @@ async function doInterceptAndPlanThenSend() {
 
     const raw = String(ta.value ?? '').trim();
     if (!raw) return;
+    if (isTrivialPlannerInput(raw)) return;
 
     state.isPlanning = true;
     setSendUIBusy(true);
 
     try {
-        toastInfo('Ena Planner：Đang lập kế hoạch…');
+        toastInfo('Ena Planner：正在规划…');
         const { filtered, plannerRecall } = await runPlanningOnce(raw, false, {
             onDelta(_piece, full) {
                 if (!state.isPlanning) return;
@@ -1454,7 +1460,7 @@ async function handleIframeMessage(ev) {
                 postToIframe(iframe, {
                     type: 'xb-ena:config-save-error',
                     payload: {
-                        message: 'Lưu thất bại',
+                        message: '保存失败',
                         requestId
                     }
                 });
@@ -1478,7 +1484,7 @@ async function handleIframeMessage(ev) {
                 postToIframe(iframe, {
                     type: 'xb-ena:config-save-error',
                     payload: {
-                        message: 'Đặt lại thất bại',
+                        message: '重置失败',
                         requestId
                     }
                 });
@@ -1487,7 +1493,7 @@ async function handleIframeMessage(ev) {
         }
         case 'xb-ena:run-test': {
             try {
-                const fake = payload?.text || '（Đầu vào thử nghiệm) Tôi muốn bạn giúp tôi lập kế hoạch cho cốt truyện tiếp theo.';
+                const fake = payload?.text || '（测试输入）我想让你帮我规划下一步剧情。';
                 await runPlanningOnce(fake, true);
                 postToIframe(iframe, { type: 'xb-ena:test-done' });
                 postToIframe(iframe, { type: 'xb-ena:logs', payload: { logs: state.logs } });

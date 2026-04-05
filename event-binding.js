@@ -27,7 +27,7 @@ export function registerBeforeCombinePromptsController(runtime, listener) {
     );
   }
 
-  runtime.console.warn("[ST-BME] eventMakeFirst Không khả dụng, quay lại đăng ký sự kiện thông thường");
+  runtime.console.warn("[ST-BME] eventMakeFirst 不可用，回退到普通事件注册");
   runtime.eventSource.on(
     runtime.eventTypes.GENERATE_BEFORE_COMBINE_PROMPTS,
     listener,
@@ -50,7 +50,7 @@ export function registerGenerationAfterCommandsController(runtime, listener) {
   }
 
   runtime.console.warn(
-    "[ST-BME] eventMakeFirst Không khả dụng, GENERATION_AFTER_COMMANDS quay lại đăng ký sự kiện thông thường",
+    "[ST-BME] eventMakeFirst 不可用，GENERATION_AFTER_COMMANDS 回退到普通事件注册",
   );
   runtime.eventSource.on(eventName, listener);
   return null;
@@ -71,7 +71,7 @@ export function installSendIntentHooksController(runtime) {
     try {
       cleanup();
     } catch (error) {
-      runtime.console.warn("[ST-BME] Dọn dẹp hook ý định gửi thất bại:", error);
+      runtime.console.warn("[ST-BME] 清理发送意图钩子失败:", error);
     }
   }
 
@@ -125,7 +125,7 @@ export function registerCoreEventHooksController(runtime) {
   const registrationState = runtime.getCoreEventBindingState?.() || {};
 
   if (registrationState.registered) {
-    runtime.console?.warn?.("[ST-BME] Sự kiện cốt lõi đã được đăng ký, bỏ qua liên kết trùng lặp");
+    runtime.console?.warn?.("[ST-BME] 核心事件已注册，跳过重复绑定");
     return registrationState;
   }
 
@@ -212,6 +212,7 @@ export function onChatChangedController(runtime) {
     source: "chat-changed",
     force: true,
   });
+  runtime.clearCurrentGenerationTrivialSkip?.("chat-changed");
   runtime.clearInjectionState();
   runtime.clearRecallInputTracking();
   runtime.installSendIntentHooks();
@@ -250,6 +251,10 @@ export function onMessageSentController(runtime, messageId) {
   }
 
   if (!message?.is_user) return;
+  if (runtime.isTrivialUserInput?.(message.mes || "")?.trivial) {
+    runtime.refreshPersistedRecallMessageUi?.();
+    return;
+  }
   runtime.recordRecallSentUserMessage(
     resolvedMessageId,
     message.mes || "",
@@ -258,8 +263,8 @@ export function onMessageSentController(runtime, messageId) {
 }
 
 export function onUserMessageRenderedController(runtime, messageId = null) {
-  // MESSAGE_SENT Sớm hơn thực tế DOM gắn kết; ở đây đợi máy chủ xác nhận user Sau khi kết xuất tầng hoàn tất, 
-  // bổ sung thêm một lần nữa Recall Card làm mới, tránh“tầng hiện tại không có thẻ, đến tầng tiếp theo mới được bổ sung”。
+  // MESSAGE_SENT 早于实际 DOM 挂载；这里等宿主确认 user 楼层渲染完成后，
+  // 再补一次 Recall Card 刷新，避免“当前楼层没卡片，下一楼才补出来”。
   runtime.refreshPersistedRecallMessageUi?.(40);
   return {
     messageId: Number.isFinite(Number(messageId)) ? Number(messageId) : null,
@@ -310,8 +315,22 @@ export function onGenerationStartedController(
       : "";
   const snapshotText =
     runtime.normalizeRecallInputText?.(pendingIntentText || textareaText) || "";
-
-  if (!snapshotText) return null;
+  const trivialInputResult = runtime.isTrivialUserInput?.(snapshotText);
+  if (trivialInputResult?.trivial) {
+    const context = runtime.getContext?.() || {};
+    runtime.markCurrentGenerationTrivialSkip?.({
+      reason: trivialInputResult.reason,
+      chatId: context?.chatId || "",
+      chatLength: Array.isArray(context?.chat) ? context.chat.length : 0,
+    });
+    runtime.clearPendingRecallSendIntent?.();
+    runtime.clearPendingHostGenerationInputSnapshot?.();
+    console.info?.(
+      `[ST-BME] trivial-input skip: reason=${trivialInputResult.reason} len=${trivialInputResult.normalizedText.length} hook=GENERATION_STARTED`,
+    );
+    return null;
+  }
+  runtime.clearCurrentGenerationTrivialSkip?.("new-non-trivial-generation");
   return runtime.freezeHostGenerationInputSnapshot(
     snapshotText,
     pendingIntentText
@@ -325,7 +344,7 @@ export function onMessageDeletedController(
   chatLengthOrMessageId,
   meta = null,
 ) {
-  runtime.invalidateRecallAfterHistoryMutation("Tin nhắn đã bị xóa");
+  runtime.invalidateRecallAfterHistoryMutation("消息已删除");
   runtime.scheduleHistoryMutationRecheck(
     "message-deleted",
     chatLengthOrMessageId,
@@ -335,13 +354,13 @@ export function onMessageDeletedController(
 }
 
 export function onMessageEditedController(runtime, messageId, meta = null) {
-  runtime.invalidateRecallAfterHistoryMutation("Tin nhắn đã được chỉnh sửa");
+  runtime.invalidateRecallAfterHistoryMutation("消息已编辑");
   runtime.scheduleHistoryMutationRecheck("message-edited", messageId, meta);
   runtime.refreshPersistedRecallMessageUi?.();
 }
 
 export async function onMessageSwipedController(runtime, messageId, meta = null) {
-  runtime.invalidateRecallAfterHistoryMutation("Đã chuyển tầng swipe");
+  runtime.invalidateRecallAfterHistoryMutation("已切换楼层 swipe");
   const parsedFloor = Number(messageId);
   const fromFloor = Number.isFinite(parsedFloor) ? parsedFloor : undefined;
   let result = {
@@ -417,6 +436,10 @@ export async function onGenerationAfterCommandsController(
     console.warn("[ST-BME:DIAG] EXIT: buildGenerationAfterCommandsRecallInput returned null");
     return;
   }
+  if (recallOptions?.__trivialSkip) {
+    console.warn("[ST-BME:DIAG] EXIT: trivial-input-skip");
+    return;
+  }
   console.warn("[ST-BME:DIAG] recallOptions:", { generationType: recallOptions.generationType, overrideUserMessage: recallOptions.overrideUserMessage?.slice(0,50), overrideSource: recallOptions.overrideSource, targetIdx: recallOptions.targetUserMessageIndex });
 
   const recallContext = runtime.createGenerationRecallContext({
@@ -425,7 +448,7 @@ export async function onGenerationAfterCommandsController(
     recallOptions,
   });
   if (!recallContext.shouldRun && !recallContext.transaction) {
-    console.warn("[ST-BME:DIAG] EXIT: shouldRun=false, "no transaction. guardReason":", recallContext.guardReason);
+    console.warn("[ST-BME:DIAG] EXIT: shouldRun=false, no transaction. guardReason:", recallContext.guardReason);
     return;
   }
   console.warn("[ST-BME:DIAG] recallContext:", { shouldRun: recallContext.shouldRun, guardReason: recallContext.guardReason, transactionId: recallContext.transaction?.id });
@@ -477,10 +500,10 @@ export async function onGenerationAfterCommandsController(
     );
   }
 
-  // immediate Trong chế độ, runRecall → applyRecallInjection nội bộ đã thông qua
-  // setExtensionPrompt đã hoàn tất chèn vào, tại đây trực tiếp trả về kết quả gợi nhớ.
-  // Tiếp theo GENERATE_BEFORE_COMBINE_PROMPTS giai đoạn sẽ thông qua
-  // applyFinalRecallInjectionForGeneration làm deferred rewrite dự phòng.
+  // immediate 模式下，runRecall → applyRecallInjection 内部已通过
+  // setExtensionPrompt 完成了注入，此处直接返回召回结果。
+  // 后续 GENERATE_BEFORE_COMBINE_PROMPTS 阶段会通过
+  // applyFinalRecallInjectionForGeneration 做 deferred rewrite 兜底。
   if (deliveryMode === "immediate") {
     runtime.ensurePersistedRecallRecordForGeneration?.({
       generationType: recallContext.generationType,
@@ -489,9 +512,9 @@ export async function onGenerationAfterCommandsController(
       recallOptions: runtimeRecallOptions,
       hookName: recallContext.hookName,
     });
-    // immediate Đường dẫn thường sẽ ở trong runRecall hoàn tất lưu trữ vĩnh viễn; nếu lúc đó user tầng vẫn chưa ổn định, 
-    // việc ghi bổ sung dự phòng ở trên sẽ mang fresh recall liên kết về cuối cùng user tầng.
-    // Ở đây bổ sung thêm một lần nữa UI làm mới, tránh việc phải đợi đến khi chỉnh sửa tin nhắn/sau khi khôi phục lịch sử mới nhìn thấy Recall Card。
+    // immediate 路径通常会在 runRecall 内完成持久化；如果当时 user 楼层还没稳定，
+    // 上面的兜底补写会把 fresh recall 绑定回最终 user 楼层。
+    // 这里再补一次 UI 刷新，避免需要等到消息编辑/历史恢复后才看到 Recall Card。
     runtime.refreshPersistedRecallMessageUi?.();
     console.warn("[ST-BME:DIAG] DONE: immediate mode, injection via setExtensionPrompt in runRecall");
     return recallResult;
@@ -523,10 +546,18 @@ export async function onBeforeCombinePromptsController(
     {};
   const context = runtime.getContext();
   const chat = context?.chat;
+  const normalInput = runtime.buildNormalGenerationRecallInput(chat, {
+    frozenInputSnapshot,
+  });
+  if (normalInput?.__trivialSkip) {
+    console.warn("[ST-BME:DIAG] EXIT: trivial-input-skip");
+    return {
+      skipped: true,
+      reason: `trivial:${normalInput.trivialReason || ""}`,
+    };
+  }
   const recallOptions =
-    runtime.buildNormalGenerationRecallInput(chat, {
-      frozenInputSnapshot,
-    }) ||
+    normalInput ||
     runtime.buildHistoryGenerationRecallInput(chat) ||
     {};
   const recallContext = runtime.createGenerationRecallContext({
@@ -644,12 +675,27 @@ export function onMessageReceivedController(
   const targetMessage = runtime.isAssistantChatMessage(receivedMessage)
     ? receivedMessage
     : lastMessage;
+  const targetMessageIndex = runtime.isAssistantChatMessage(receivedMessage)
+    ? Number(messageId)
+    : runtime.isAssistantChatMessage(lastMessage)
+      ? chat.length - 1
+      : null;
 
   if (runtime.isAssistantChatMessage(targetMessage)) {
+    if (runtime.consumeCurrentGenerationTrivialSkip?.(targetMessageIndex)) {
+      runtime.console?.info?.(
+        "[ST-BME] trivial-input skip: extraction bypassed",
+        { messageId: targetMessageIndex },
+      );
+      runtime.refreshPersistedRecallMessageUi?.();
+      return;
+    }
     runtime.console?.debug?.(
       "[ST-BME] assistant message received, queueing auto extraction",
       {
-        messageId: Number.isFinite(Number(messageId)) ? Number(messageId) : null,
+        messageId: Number.isFinite(Number(targetMessageIndex))
+          ? Number(targetMessageIndex)
+          : null,
         chatLength: Array.isArray(chat) ? chat.length : 0,
         loadState,
         dbReady,
@@ -657,9 +703,9 @@ export function onMessageReceivedController(
     );
     enqueueMicrotask(() => {
       void runtime.runExtraction().catch((error) => {
-        runtime.console.error("[ST-BME] Trích xuất tự động không đồng bộ thất bại:", error);
+        runtime.console.error("[ST-BME] 异步自动提取失败:", error);
         runtime.notifyExtractionIssue(
-          error?.message || String(error) || "Trích xuất tự động thất bại",
+          error?.message || String(error) || "自动提取失败",
         );
       });
     });

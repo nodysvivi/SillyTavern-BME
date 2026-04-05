@@ -1,6 +1,6 @@
-// ST-BME: LLM Đường ống trích xuất ký ức (Đường dẫn ghi)
-// Phân tích cuộc trò chuyện → Trích xuất nút và mối quan hệ → Cập nhật biểu đồ
-// v2: Dung hợp Mem0 Đối chiếu chính xác + Graphiti Cạnh thời gian + MemoRAG Tóm tắt toàn cục
+// ST-BME: LLM 记忆提取管线（写入路径）
+// 分析对话 → 提取节点和关系 → 更新图谱
+// v2: 融合 Mem0 精确对照 + Graphiti 时序边 + MemoRAG 全局概要
 
 import { embedBatch } from "./embedding.js";
 import {
@@ -30,7 +30,7 @@ import { applyTaskRegex } from "./task-regex.js";
 import { getSTContextForPrompt, getSTContextSnapshot } from "./st-context.js";
 import { buildNodeVectorText, isDirectVectorConfig } from "./vector-index.js";
 
-function createAbortError(message = "Thao tác đã chấm dứt") {
+function createAbortError(message = "操作已终止") {
   const error = new Error(message);
   error.name = "AbortError";
   return error;
@@ -55,6 +55,16 @@ function resolveTaskPromptPayload(promptBuild, fallbackUserPrompt = "") {
       ? promptBuild.privateTaskMessages
       : [],
   };
+}
+
+function resolveTaskLlmSystemPrompt(promptPayload, fallbackSystemPrompt = "") {
+  const hasPromptMessages =
+    Array.isArray(promptPayload?.promptMessages) &&
+    promptPayload.promptMessages.length > 0;
+  if (hasPromptMessages) {
+    return String(promptPayload?.systemPrompt || "");
+  }
+  return String(promptPayload?.systemPrompt || fallbackSystemPrompt || "");
 }
 
 function isAbortError(error) {
@@ -281,18 +291,18 @@ function normalizeExtractionResultPayload(result, schema) {
 }
 
 /**
- * Thực thi trích xuất ký ức đối với tầng trò chuyện chưa xử lý
+ * 对未处理的对话楼层执行记忆提取
  *
  * @param {object} params
- * @param {object} params.graph - Trạng thái biểu đồ hiện tại
- * @param {Array<{seq?: number, role: string, content: string}>} params.messages - Tin nhắn trò chuyện cần xử lý
- * @param {number} params.startSeq - Đầu tiên của lô xử lý này assistant Tin nhắn chat Chỉ mục
- * @param {number} params.endSeq - Cuối cùng của lô xử lý này assistant Tin nhắn chat Chỉ mục
- * @param {number} [params.lastProcessedSeq] - Đã xử lý đến lần trước chat Chỉ mục
- * @param {object[]} params.schema - Loại nút Schema
- * @param {object} params.embeddingConfig - Embedding API Cấu hình
- * @param {string} [params.extractPrompt] - Prompt trích xuất tùy chỉnh
- * @param {object} [params.v2Options] - v2 Tùy chọn nâng cao
+ * @param {object} params.graph - 当前图状态
+ * @param {Array<{seq?: number, role: string, content: string}>} params.messages - 要处理的对话消息
+ * @param {number} params.startSeq - 本批处理的首个 assistant 消息 chat 索引
+ * @param {number} params.endSeq - 本批处理的末个 assistant 消息 chat 索引
+ * @param {number} [params.lastProcessedSeq] - 上次处理到的 chat 索引
+ * @param {object[]} params.schema - 节点类型 Schema
+ * @param {object} params.embeddingConfig - Embedding API 配置
+ * @param {string} [params.extractPrompt] - 自定义提取提示词
+ * @param {object} [params.v2Options] - v2 增强选项
  * @returns {Promise<{success: boolean, newNodes: number, updatedNodes: number, newEdges: number, newNodeIds: string[], processedRange: [number, number]}>}
  */
 export async function extractMemories({
@@ -336,10 +346,10 @@ export async function extractMemories({
   };
 
   console.log(
-    `[ST-BME] Bắt đầu trích xuất: chat[${effectiveStartSeq}..${effectiveEndSeq}], ${messages.length} tin nhắn`,
+    `[ST-BME] 提取开始: chat[${effectiveStartSeq}..${effectiveEndSeq}], ${messages.length} 条消息`,
   );
 
-  // Xây dựng văn bản trò chuyện
+  // 构建对话文本
   const dialogueText = messages
     .map((m) => {
       const seqLabel = Number.isFinite(m.seq) ? `#${m.seq}` : "#?";
@@ -347,10 +357,10 @@ export async function extractMemories({
     })
     .join("\n\n");
 
-  // Xây dựng tổng quan biểu đồ hiện tại (để LLM biết đã có những nút nào, tránh lặp lại)
+  // 构建当前图概览（让 LLM 知道已有哪些节点，避免重复）
   const graphOverview = buildGraphOverview(graph, schema);
 
-  // Xây dựng Schema Mô tả
+  // 构建 Schema 描述
   const schemaDescription = buildSchemaDescription(schema);
   const currentRange =
     messages.length > 0
@@ -369,7 +379,7 @@ export async function extractMemories({
     ...getSTContextForPrompt(),
   });
 
-  // Prompt hệ thống
+  // 系统提示词
   const extractRegexInput = { entries: [] };
   const systemPrompt = applyTaskRegex(
     settings,
@@ -382,27 +392,26 @@ export async function extractMemories({
     "system",
   );
 
-  // Prompt người dùng
+  // 用户提示词
   const userPrompt = [
-    "## Nội dung trò chuyện hiện tại (cần trích xuất ký ức)",
+    "## 当前对话内容（需提取记忆）",
     dialogueText,
     "",
-    "## Trạng thái biểu đồ hiện tại",
-    graphOverview || "(Biểu đồ trống, chưa có nút nào)",
+    "## 当前图谱状态",
+    graphOverview || "(空图谱，尚无节点)",
     "",
-    "## Định nghĩa loại nút",
+    "## 节点类型定义",
     schemaDescription,
     "",
-    "Vui lòng phân tích cuộc trò chuyện, theo JSON định dạng đầu ra danh sách thao tác.",
+    "请分析对话，按 JSON 格式输出操作列表。",
   ].join("\n");
   const promptPayload = resolveTaskPromptPayload(promptBuild, userPrompt);
-  const llmSystemPrompt =
-    Array.isArray(promptPayload.promptMessages) &&
-    promptPayload.promptMessages.length > 0
-      ? String(promptPayload.systemPrompt || "")
-      : String(promptPayload.systemPrompt || systemPrompt || "");
+  const llmSystemPrompt = resolveTaskLlmSystemPrompt(
+    promptPayload,
+    systemPrompt,
+  );
 
-  // Gọi LLM
+  // 调用 LLM
   const result = await callLLMForJSON({
     systemPrompt: llmSystemPrompt,
     userPrompt: promptPayload.userPrompt,
@@ -418,10 +427,10 @@ export async function extractMemories({
   const normalizedResult = normalizeExtractionResultPayload(result, schema);
 
   if (!normalizedResult || !Array.isArray(normalizedResult.operations)) {
-    console.warn("[ST-BME] Trích xuất LLM Chưa trả về thao tác hợp lệ");
+    console.warn("[ST-BME] 提取 LLM 未返回有效操作");
     return {
       success: false,
-      error: "Trích xuất LLM Chưa trả về thao tác hợp lệ",
+      error: "提取 LLM 未返回有效操作",
       newNodes: 0,
       updatedNodes: 0,
       newEdges: 0,
@@ -430,9 +439,9 @@ export async function extractMemories({
     };
   }
 
-  // Thực thi thao tác
+  // 执行操作
   const stats = { newNodes: 0, updatedNodes: 0, newEdges: 0 };
-  const newNodeIds = []; // v2: Thu thập nút mới tạo ID（dùng cho công cụ tiến hóa)
+  const newNodeIds = []; // v2: 收集新建节点 ID（用于进化引擎）
   const refMap = new Map();
   const operationErrors = [];
 
@@ -459,17 +468,17 @@ export async function extractMemories({
           handleDelete(graph, op, stats);
           break;
         case "_skip":
-          // Mem0 Đối chiếu xác định là lặp lại, bỏ qua
+          // Mem0 对照判定为重复，跳过
           break;
         default: {
-          const message = `[ST-BME] Loại thao tác không xác định: ${op?.action ?? "<missing>"}`;
+          const message = `[ST-BME] 未知操作类型: ${op?.action ?? "<missing>"}`;
           console.warn(message, op);
           operationErrors.push(message);
           break;
         }
       }
     } catch (e) {
-      console.error(`[ST-BME] Thực thi thao tác thất bại:`, op, e);
+      console.error(`[ST-BME] 操作执行失败:`, op, e);
       operationErrors.push(e?.message || String(e));
     }
   }
@@ -484,17 +493,17 @@ export async function extractMemories({
     };
   }
 
-  // Tạo cho nút mới tạo embedding。Thất bại không nên khôi phục toàn bộ lô ghi biểu đồ.
+  // 为新建节点生成 embedding。失败不应回滚整批图谱写入。
   try {
     await generateNodeEmbeddings(graph, embeddingConfig, signal);
   } catch (error) {
     if (isAbortError(error)) {
       throw error;
     }
-    console.error("[ST-BME] Nút embedding Tạo thất bại, "giữ lại ghi biểu đồ":", error);
+    console.error("[ST-BME] 节点 embedding 生成失败，保留图谱写入:", error);
   }
 
-  // Cập nhật tiến độ xử lý: ghi nhận thống nhất là cái cuối cùng đã xử lý đến chat Chỉ mục
+  // 更新处理进度：统一记录为已处理到的末个 chat 索引
   graph.lastProcessedSeq = Math.max(
     graph.lastProcessedSeq ?? -1,
     effectiveEndSeq,
@@ -502,7 +511,7 @@ export async function extractMemories({
   updateRuntimeScopeState(graph, newNodeIds, scopeRuntime);
 
   console.log(
-    `[ST-BME] Trích xuất hoàn tất: Tạo mới ${stats.newNodes}, Cập nhật ${stats.updatedNodes}, Cạnh mới ${stats.newEdges}, lastProcessedSeq=${graph.lastProcessedSeq}`,
+    `[ST-BME] 提取完成: 新建 ${stats.newNodes}, 更新 ${stats.updatedNodes}, 新边 ${stats.newEdges}, lastProcessedSeq=${graph.lastProcessedSeq}`,
   );
 
   return {
@@ -515,19 +524,19 @@ export async function extractMemories({
 }
 
 /**
- * Xử lý create Thao tác
+ * 处理 create 操作
  */
 function handleCreate(graph, op, seq, schema, refMap, stats, scopeRuntime = {}) {
   const normalizedFields =
     op.type === "event" ? ensureEventTitle(op.fields || {}) : op.fields || {};
   const typeDef = schema.find((s) => s.id === op.type);
   if (!typeDef) {
-    console.warn(`[ST-BME] Loại nút không xác định: ${op.type}`);
+    console.warn(`[ST-BME] 未知节点类型: ${op.type}`);
     return null;
   }
   const nodeScope = resolveOperationScope(op, scopeRuntime);
 
-  // latestOnly Loại: Kiểm tra xem đã tồn tại nút cùng tên chưa
+  // latestOnly 类型：检查是否已存在同名节点
   if (typeDef.latestOnly && op.fields?.name) {
     const existing = findLatestNode(
       graph,
@@ -537,13 +546,13 @@ function handleCreate(graph, op, seq, schema, refMap, stats, scopeRuntime = {}) 
       nodeScope,
     );
     if (existing) {
-      // Chuyển sang thao tác cập nhật
+      // 转为更新操作
       updateNode(graph, existing.id, { fields: op.fields, seq, scope: nodeScope });
       stats.updatedNodes++;
 
       if (op.ref) refMap.set(op.ref, existing.id);
 
-      // Xử lý cạnh liên kết
+      // 处理关联边
       if (op.links) {
         handleLinks(graph, existing.id, op.links, refMap, stats);
       }
@@ -551,7 +560,7 @@ function handleCreate(graph, op, seq, schema, refMap, stats, scopeRuntime = {}) 
     }
   }
 
-  // Tạo nút mới
+  // 创建新节点
   const node = createNode({
     type: op.type,
     fields: normalizedFields,
@@ -564,12 +573,12 @@ function handleCreate(graph, op, seq, schema, refMap, stats, scopeRuntime = {}) 
   addNode(graph, node);
   stats.newNodes++;
 
-  // Lưu ref Dùng cho tham chiếu cùng đợt
+  // 保存 ref 用于同批次引用
   if (op.ref) {
     refMap.set(op.ref, node.id);
   }
 
-  // Xử lý cạnh liên kết
+  // 处理关联边
   if (op.links) {
     handleLinks(graph, node.id, op.links, refMap, stats);
   }
@@ -578,17 +587,17 @@ function handleCreate(graph, op, seq, schema, refMap, stats, scopeRuntime = {}) 
 }
 
 /**
- * Xử lý update Thao tác
+ * 处理 update 操作
  */
 function handleUpdate(graph, op, currentSeq, stats, scopeRuntime = {}) {
   if (!op.nodeId) {
-    console.warn("[ST-BME] update Thao tác thiếu nodeId");
+    console.warn("[ST-BME] update 操作缺少 nodeId");
     return;
   }
 
   const previousNode = getNode(graph, op.nodeId);
   if (!previousNode) {
-    console.warn(`[ST-BME] update Nút mục tiêu không tồn tại: ${op.nodeId}`);
+    console.warn(`[ST-BME] update 目标节点不存在: ${op.nodeId}`);
     return;
   }
 
@@ -621,7 +630,7 @@ function handleUpdate(graph, op, currentSeq, stats, scopeRuntime = {}) {
       ];
     }
 
-    // v2 Graphiti: Đánh dấu cũ updates/temporal_update cạnh là vô hiệu
+    // v2 Graphiti: 标记旧的 updates/temporal_update 边为失效
     const oldEdges = graph.edges.filter(
       (e) =>
         !e.invalidAt &&
@@ -652,8 +661,8 @@ function handleUpdate(graph, op, currentSeq, stats, scopeRuntime = {}) {
       const updateEventNode = createNode({
         type: "event",
         fields: {
-          title: `${previousNode.fields?.name || previousNode.fields?.title || previousNode.type} Cập nhật trạng thái`,
-          summary: `${previousNode.type} Cập nhật trạng thái:${changeSummary}`,
+          title: `${previousNode.fields?.name || previousNode.fields?.title || previousNode.type} 状态更新`,
+          summary: `${previousNode.type} 状态更新：${changeSummary}`,
           participants:
             previousNode.fields?.name ||
             previousNode.fields?.title ||
@@ -704,8 +713,8 @@ function buildFieldChangeSummary(previousFields = {}, nextFields = {}) {
     const after = nextFields[key];
     if (before === after) continue;
 
-    const beforeText = before == null || before === "" ? "Trống" : String(before);
-    const afterText = after == null || after === "" ? "Trống" : String(after);
+    const beforeText = before == null || before === "" ? "空" : String(before);
+    const afterText = after == null || after === "" ? "空" : String(after);
     changes.push(`${key}: ${beforeText} -> ${afterText}`);
   }
 
@@ -713,18 +722,18 @@ function buildFieldChangeSummary(previousFields = {}, nextFields = {}) {
 }
 
 /**
- * Xử lý delete Thao tác
+ * 处理 delete 操作
  */
 function handleDelete(graph, op, stats) {
   if (!op.nodeId) return;
   const node = graph.nodes.find((n) => n.id === op.nodeId);
   if (node) {
-    node.archived = true; // Xóa mềm
+    node.archived = true; // 软删除
   }
 }
 
 /**
- * Xử lý cạnh liên kết
+ * 处理关联边
  */
 function handleLinks(graph, sourceId, links, refMap, stats) {
   const sourceNode = getNode(graph, sourceId);
@@ -732,14 +741,14 @@ function handleLinks(graph, sourceId, links, refMap, stats) {
   for (const link of links) {
     let targetId = link.targetNodeId || null;
 
-    // Thông qua ref Phân tích cú pháp nút mục tiêu
+    // 通过 ref 解析目标节点
     if (!targetId && link.targetRef) {
       targetId = refMap.get(link.targetRef);
     }
 
     if (!targetId) continue;
 
-    // Xác minh loại mối quan hệ
+    // 验证关系类型
     const relation = RELATION_TYPES.includes(link.relation)
       ? link.relation
       : "related";
@@ -810,7 +819,7 @@ function updateRuntimeScopeState(graph, newNodeIds = [], scopeRuntime = {}) {
 }
 
 /**
- * Cho thiếu embedding tạo vector cho nút
+ * 为缺少 embedding 的节点生成向量
  */
 async function generateNodeEmbeddings(graph, embeddingConfig, signal) {
   if (!isDirectVectorConfig(embeddingConfig)) return;
@@ -827,7 +836,7 @@ async function generateNodeEmbeddings(graph, embeddingConfig, signal) {
     (node) => buildNodeVectorText(node) || node.type,
   );
 
-  console.log(`[ST-BME] Cho ${texts.length} nút tạo embedding`);
+  console.log(`[ST-BME] 为 ${texts.length} 个节点生成 embedding`);
 
   const embeddings = await embedBatch(texts, embeddingConfig, { signal });
 
@@ -839,7 +848,7 @@ async function generateNodeEmbeddings(graph, embeddingConfig, signal) {
 }
 
 /**
- * Xây dựng văn bản tổng quan biểu đồ (cho LLM xem)
+ * 构建图谱概览文本（给 LLM 看）
  */
 function buildGraphOverview(graph, schema) {
   const activeNodes = graph.nodes
@@ -852,9 +861,9 @@ function buildGraphOverview(graph, schema) {
     const nodesOfType = activeNodes.filter((n) => n.type === typeDef.id);
     if (nodesOfType.length === 0) continue;
 
-    lines.push(`### ${typeDef.label} (${nodesOfType.length} nút)`);
+    lines.push(`### ${typeDef.label} (${nodesOfType.length} 个节点)`);
     for (const node of nodesOfType.slice(-10)) {
-      // Chỉ hiển thị gần đây nhất 10 cái
+      // 只展示最近 10 个
       lines.push(`  - [${node.id}] ${getNodeDisplayName(node)}`);
     }
   }
@@ -863,44 +872,44 @@ function buildGraphOverview(graph, schema) {
 }
 
 /**
- * Xây dựng Schema Văn bản mô tả
+ * 构建 Schema 描述文本
  */
 function buildSchemaDescription(schema) {
   return schema
     .map((t) => {
       const cols = t.columns
-        .map((c) => `${c.name}${c.required ? "(Bắt buộc)" : ""}: ${c.hint}`)
+        .map((c) => `${c.name}${c.required ? "(必填)" : ""}: ${c.hint}`)
         .join("\n    ");
-      return `Loại "${t.id}" (${t.label}):\n    ${cols}`;
+      return `类型 "${t.id}" (${t.label}):\n    ${cols}`;
     })
     .join("\n\n");
 }
 
 /**
- * Xây dựng lời nhắc trích xuất mặc định
+ * 构建默认提取提示词
  */
 function buildDefaultExtractPrompt(schema) {
   const typeNames = schema.map((s) => `${s.id}(${s.label})`).join(", ");
 
   return [
-    "Bạn là một bộ phân tích trích xuất ký ức. Trích xuất các nút ký ức có cấu trúc từ cuộc trò chuyện và lưu vào biểu đồ kiến thức.",
+    "你是一个记忆提取分析器。从对话中提取结构化记忆节点并存入知识图谱。",
     "",
-    `Loại nút được hỗ trợ:${typeNames}`,
+    `支持的节点类型：${typeNames}`,
     "",
-    "Lượt này phải đồng thời xem xét ba tầng thông tin:",
-    "- Sự thật khách quan: Tiếp tục ghi vào event / character / location / thread / rule / synopsis / reflection",
-    '- Ký ức chủ quan: Ghi vào thống nhất pov_memory，Sử dụng scope.layer = "pov"',
-    "- Thuộc khu vực: Ghi vào khi có thể phán đoán scope.regionPrimary / regionPath / regionSecondary，Không phán đoán được thì để trống",
+    "这轮必须同时考虑三层信息：",
+    "- 客观事实：继续写入 event / character / location / thread / rule / synopsis / reflection",
+    '- 主观记忆：统一写入 pov_memory，使用 scope.layer = "pov"',
+    "- 地区归属：能判断时写入 scope.regionPrimary / regionPath / regionSecondary，判断不出来就留空",
     "",
-    "Định dạng đầu ra là nghiêm ngặt JSON：",
+    "输出格式为严格 JSON：",
     "{",
-    '  "thought": "Phân tích của bạn về đoạn trò chuyện này (Sự kiện/Thay đổi nhân vật/Thông tin mới/Ai hiểu như thế nào)",',
+    '  "thought": "你对本段对话的分析（事件/角色变化/新信息/谁如何理解）",',
     '  "operations": [',
     "    {",
     '      "action": "create",',
     '      "type": "event",',
-    '      "fields": {"title": "Tên sự kiện ngắn", "summary": "...", "participants": "...", "status": "ongoing"},',
-    '      "scope": {"layer": "objective", "regionPrimary": "Khu vực chính", "regionPath": ["Khu vực cấp trên", "Khu vực chính"], "regionSecondary": ["Khu vực phụ"]},',
+    '      "fields": {"title": "简短事件名", "summary": "...", "participants": "...", "status": "ongoing"},',
+    '      "scope": {"layer": "objective", "regionPrimary": "主地区", "regionPath": ["上级地区", "主地区"], "regionSecondary": ["次级地区"]},',
     '      "importance": 6,',
     '      "ref": "evt1",',
     '      "links": [',
@@ -911,41 +920,41 @@ function buildDefaultExtractPrompt(schema) {
     "    {",
     '      "action": "create",',
     '      "type": "pov_memory",',
-    '      "fields": {"summary": "Nhân vật nhớ sự việc này như thế nào", "belief": "Cô ấy nghĩ chuyện gì đã xảy ra", "emotion": "Cảm xúc", "attitude": "Thái độ", "certainty": "unsure", "about": "evt1"},',
-    '      "scope": {"layer": "pov", "ownerType": "character", "ownerId": "Tên nhân vật", "ownerName": "Tên nhân vật", "regionPrimary": "Khu vực chính", "regionPath": ["Khu vực cấp trên", "Khu vực chính"]}',
+    '      "fields": {"summary": "角色怎么记住这件事", "belief": "她认为发生了什么", "emotion": "情绪", "attitude": "态度", "certainty": "unsure", "about": "evt1"},',
+    '      "scope": {"layer": "pov", "ownerType": "character", "ownerId": "角色名", "ownerName": "角色名", "regionPrimary": "主地区", "regionPath": ["上级地区", "主地区"]}',
     "    },",
     "    {",
     '      "action": "create",',
     '      "type": "pov_memory",',
-    '      "fields": {"summary": "Người dùng nhớ sự việc này như thế nào", "belief": "Phán đoán từ góc nhìn người dùng", "emotion": "Cảm xúc", "attitude": "Thái độ", "certainty": "certain", "about": "evt1"},',
-    '      "scope": {"layer": "pov", "ownerType": "user", "ownerId": "Tên người dùng", "ownerName": "Tên người dùng"}',
+    '      "fields": {"summary": "用户怎么记住这件事", "belief": "用户视角判断", "emotion": "情绪", "attitude": "态度", "certainty": "certain", "about": "evt1"},',
+    '      "scope": {"layer": "pov", "ownerType": "user", "ownerId": "用户名", "ownerName": "用户名"}',
     "    }",
     "  ]",
     "}",
     "",
-    "Quy tắc:",
-    "- Mỗi đợt hội thoại tạo tối đa 1 nút sự kiện, nhiều sự kiện phụ hợp nhất thành một mục",
-    "- đồng thời cố gắng tạo cho nhân vật hiện tại và người dùng mỗi bên 1 mục pov_memory",
-    "- Nhân vật/Nút địa điểm: Nếu trong biểu đồ đã có nút cùng tên cùng phạm vi, hãy dùng update thay vì create",
-    `- Giới hạn loại mối quan hệ:${RELATION_TYPES.join(", ")}`,
-    "- contradicts Mối quan hệ dùng cho mâu thuẫn/Thông tin xung đột",
-    "- evolves Mối quan hệ dùng cho trường hợp thông tin mới tiết lộ ký ức cũ cần được sửa đổi",
-    "- temporal_update Mối quan hệ dùng cho sự thay đổi theo trình tự thời gian của trạng thái thực thể",
-    "- Không hư cấu nội dung, chỉ trích xuất thông tin có bằng chứng hỗ trợ trong cuộc trò chuyện",
-    "- Người dùng POV không bằng sự thật nhân vật đã biết, đừng ngụy trang suy nghĩ của người dùng thành sự thật khách quan",
-    "- pov_memory chỉ có thể dùng cho ký ức chủ quan, đừng lấy character/location/event để ngụy trang ký ức góc nhìn thứ nhất",
-    "- Khu vực không chắc chắn thì để trống, đừng cố bịa ra",
-    "- importance Phạm vi 1-10，Sự kiện bình thường 5，Bước ngoặt quan trọng 8+",
-    "- event.fields['title Cần là tên sự kiện ngắn'], đề xuất 6-18 chữ, chỉ dùng để hiển thị trên biểu đồ và danh sách",
-    "- summary Nên là tóm tắt trừu tượng, không sao chép nguyên văn",
+    "规则：",
+    "- 每批对话最多创建 1 个事件节点，多个子事件合并为一条",
+    "- 同时尽量为当前角色和用户各生成 1 条 pov_memory",
+    "- 角色/地点节点：如果图中已有同名同作用域节点，用 update 而非 create",
+    `- 关系类型限定：${RELATION_TYPES.join(", ")}`,
+    "- contradicts 关系用于矛盾/冲突信息",
+    "- evolves 关系用于新信息揭示旧记忆需修正的情况",
+    "- temporal_update 关系用于实体状态的时序变化",
+    "- 不要虚构内容，只提取对话中有证据支持的信息",
+    "- 用户 POV 不等于角色已知事实，不要把用户想法伪装成客观事实",
+    "- pov_memory 只能用于主观记忆，不要拿 character/location/event 去伪装第一视角记忆",
+    "- 地区不确定就留空，不要硬编",
+    "- importance 范围 1-10，普通事件 5，关键转折 8+",
+    "- event.fields.title 需要是简短事件名，建议 6-18 字，只用于图谱和列表显示",
+    "- summary 应该是摘要抽象，不要复制原文",
   ].join("\n");
 }
 
-// ==================== v2 Tính năng nâng cao ====================
+// ==================== v2 增强功能 ====================
 
 /**
- * Tạo tóm tắt câu chuyện toàn cục (MemoRAG gợi mở)
- * Dựa trên sự kiện trong biểu đồ/Nhân vật/Tự động tạo cốt truyện chính/Cập nhật synopsis Nút
+ * 全局故事概要生成（MemoRAG 启发）
+ * 基于图中事件/角色/主线自动生成/更新 synopsis 节点
  *
  * @param {object} params
  * @param {object} params.graph
@@ -968,12 +977,12 @@ export async function generateSynopsis({
   if (eventNodes.length < 3) return;
 
   const eventSummaries = eventNodes
-    .map((n) => `[Tầng${n.seq}] ${n.fields.summary || "(Không có)"}`)
+    .map((n) => `[楼${n.seq}] ${n.fields.summary || "(无)"}`)
     .join("\n");
 
   const characterNodes = getActiveNodes(graph, "character");
   const charSummary = characterNodes
-    .map((n) => `${n.fields.name}: ${n.fields.state || "(Không có trạng thái)"}`)
+    .map((n) => `${n.fields.name}: ${n.fields.state || "(无状态)"}`)
     .join("; ");
 
   const threadNodes = getActiveNodes(graph, "thread");
@@ -984,8 +993,8 @@ export async function generateSynopsis({
   const synopsisPromptBuild = await buildTaskPrompt(settings, "synopsis", {
     taskName: "synopsis",
     eventSummary: eventSummaries,
-    characterSummary: charSummary || "(Không có)",
-    threadSummary: threadSummary || "(Không có)",
+    characterSummary: charSummary || "(无)",
+    threadSummary: threadSummary || "(无)",
     graphStats: `event=${eventNodes.length}, character=${characterNodes.length}, thread=${threadNodes.length}`,
     ...getSTContextForPrompt(),
   });
@@ -997,23 +1006,23 @@ export async function generateSynopsis({
     synopsisPromptBuild.systemPrompt ||
       customPrompt ||
       [
-        "Bạn là trình tạo tóm tắt câu chuyện. Dựa trên tuyến sự kiện, nhân vật và cốt truyện chính để tạo tóm tắt diễn biến ngắn gọn.",
-        'Đầu ra JSON：{"summary": "Văn bản tóm tắt diễn biến (200 chữ trở xuống)"}',
-        "Yêu cầu: Bao gồm mâu thuẫn cốt lõi, bước ngoặt quan trọng, trạng thái hiện tại của nhân vật chính.",
+        "你是故事概要生成器。根据事件线、角色和主线生成简洁的前情提要。",
+        '输出 JSON：{"summary": "前情提要文本（200字以内）"}',
+        "要求：涵盖核心冲突、关键转折、主要角色当前状态。",
       ].join("\n"),
     synopsisRegexInput,
     "system",
   );
 
   const synopsisUserPrompt = [
-      "## Dòng thời gian sự kiện",
+      "## 事件时间线",
       eventSummaries,
       "",
-      "## Trạng thái nhân vật",
-      charSummary || "(Không có)",
+      "## 角色状态",
+      charSummary || "(无)",
       "",
-      "## Cốt truyện chính hoạt động",
-      threadSummary || "(Không có)",
+      "## 活跃主线",
+      threadSummary || "(无)",
     ].join("\n");
   const synopsisPromptPayload = resolveTaskPromptPayload(
     synopsisPromptBuild,
@@ -1021,7 +1030,10 @@ export async function generateSynopsis({
   );
 
   const result = await callLLMForJSON({
-    systemPrompt: synopsisPromptPayload.systemPrompt || synopsisSystemPrompt,
+    systemPrompt: resolveTaskLlmSystemPrompt(
+      synopsisPromptPayload,
+      synopsisSystemPrompt,
+    ),
     userPrompt: synopsisPromptPayload.userPrompt,
     maxRetries: 1,
     signal,
@@ -1042,7 +1054,7 @@ export async function generateSynopsis({
 
   if (existingSynopsis) {
     updateNode(graph, existingSynopsis.id, {
-      fields: { summary: result.summary, scope: `Tầng 1 ~ ${currentSeq}` },
+      fields: { summary: result.summary, scope: `楼 1 ~ ${currentSeq}` },
       seq: Math.max(existingSynopsis.seq || 0, currentSeq),
     });
     existingSynopsis.seqRange = [
@@ -1050,16 +1062,16 @@ export async function generateSynopsis({
       Math.max(existingSynopsis.seqRange?.[1] ?? currentSeq, currentSeq),
     ];
     existingSynopsis.embedding = null;
-    console.log("[ST-BME] Tóm tắt toàn cục đã cập nhật");
+    console.log("[ST-BME] 全局概要已更新");
   } else {
     const node = createNode({
       type: "synopsis",
-      fields: { summary: result.summary, scope: `Tầng 1 ~ ${currentSeq}` },
+      fields: { summary: result.summary, scope: `楼 1 ~ ${currentSeq}` },
       seq: currentSeq,
       importance: 9.0,
     });
     addNode(graph, node);
-    console.log("[ST-BME] Tóm tắt toàn cục đã tạo");
+    console.log("[ST-BME] 全局概要已创建");
   }
 }
 
@@ -1090,12 +1102,12 @@ export async function generateReflection({
     .slice(-5);
 
   const eventSummary = recentEvents
-    .map((n) => `[Tầng${n.seq}] ${n.fields.summary || "(Không có)"}`)
+    .map((n) => `[楼${n.seq}] ${n.fields.summary || "(无)"}`)
     .join("\n");
   const characterSummary = recentCharacters
     .map(
       (n) =>
-        `${n.fields.name || n.fields.title || n.id}: ${n.fields.state || n.fields.summary || "(Không có)"}`,
+        `${n.fields.name || n.fields.title || n.id}: ${n.fields.state || n.fields.summary || "(无)"}`,
     )
     .join("\n");
   const threadSummary = recentThreads
@@ -1111,9 +1123,9 @@ export async function generateReflection({
   const reflectionPromptBuild = await buildTaskPrompt(settings, "reflection", {
     taskName: "reflection",
     eventSummary,
-    characterSummary: characterSummary || "(Không có)",
-    threadSummary: threadSummary || "(Không có)",
-    contradictionSummary: contradictionSummary || "(Không có)",
+    characterSummary: characterSummary || "(无)",
+    threadSummary: threadSummary || "(无)",
+    contradictionSummary: contradictionSummary || "(无)",
     graphStats: `event=${recentEvents.length}, character=${recentCharacters.length}, thread=${recentThreads.length}`,
     ...getSTContextForPrompt(),
   });
@@ -1125,29 +1137,29 @@ export async function generateReflection({
     reflectionPromptBuild.systemPrompt ||
       customPrompt ||
       [
-        "Bạn là RP Trình tạo phản tư của hệ thống ký ức dài hạn.",
-        'Đầu ra nghiêm ngặt JSON：{"insight":"...","trigger":"...","suggestion":"...","importance":1-10}',
-        "insight Nên tóm tắt những thay đổi, xu hướng mối quan hệ hoặc manh mối tiềm năng đáng lưu giữ lâu dài nhất trong các tình tiết gần đây.",
-        "trigger Giải thích sự kiện hoặc mâu thuẫn chính đã kích hoạt phản tư này.",
-        "suggestion Đưa ra các lời nhắc đáng chú ý cho việc gợi nhớ hoặc tường thuật sau này.",
-        "Đừng kể lại toàn bộ sự kiện, hãy chắt lọc các kết luận cấp cao.",
+        "你是 RP 长期记忆系统的反思生成器。",
+        '输出严格 JSON：{"insight":"...","trigger":"...","suggestion":"...","importance":1-10}',
+        "insight 应总结最近情节中最值得长期保留的变化、关系趋势或潜在线索。",
+        "trigger 说明触发这条反思的关键事件或矛盾。",
+        "suggestion 给出后续检索或叙事上值得关注的提示。",
+        "不要复述全部事件，要提炼高层结论。",
       ].join("\n"),
     reflectionRegexInput,
     "system",
   );
 
   const reflectionUserPrompt = [
-      "## Sự kiện gần đây",
+      "## 最近事件",
       eventSummary,
       "",
-      "## Trạng thái nhân vật gần đây",
-      characterSummary || "(Không có)",
+      "## 近期角色状态",
+      characterSummary || "(无)",
       "",
-      "## Cốt truyện chính hiện tại",
-      threadSummary || "(Không có)",
+      "## 当前主线",
+      threadSummary || "(无)",
       "",
-      "## Mâu thuẫn đã biết",
-      contradictionSummary || "(Không có)",
+      "## 已知矛盾",
+      contradictionSummary || "(无)",
     ].join("\n");
   const reflectionPromptPayload = resolveTaskPromptPayload(
     reflectionPromptBuild,
@@ -1155,8 +1167,10 @@ export async function generateReflection({
   );
 
   const result = await callLLMForJSON({
-    systemPrompt:
-      reflectionPromptPayload.systemPrompt || reflectionSystemPrompt,
+    systemPrompt: resolveTaskLlmSystemPrompt(
+      reflectionPromptPayload,
+      reflectionSystemPrompt,
+    ),
     userPrompt: reflectionPromptPayload.userPrompt,
     maxRetries: 1,
     signal,
@@ -1197,6 +1211,6 @@ export async function generateReflection({
     addEdge(graph, edge);
   }
 
-  console.log("[ST-BME] Mục phản tư đã tạo");
+  console.log("[ST-BME] 反思条目已生成");
   return reflectionNode.id;
 }
