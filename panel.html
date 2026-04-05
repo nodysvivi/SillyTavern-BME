@@ -1,0 +1,2246 @@
+<div id="st-bme-panel-overlay">
+  <div id="st-bme-panel">
+    <div class="bme-panel-header">
+      <div class="bme-panel-title">
+        <i class="fa-solid fa-brain"></i>
+        <span>ST-BME Biểu đồ ký ức</span>
+        <span class="bme-panel-subtitle" id="bme-panel-status"
+          >SYSTEM_ACTIVE</span
+        >
+      </div>
+      <button
+        class="bme-fab-toggle-btn"
+        id="bme-fab-toggle-btn"
+        title="Hiển thị/Ẩn bóng nổi"
+        type="button"
+      >
+        <i class="fa-solid fa-circle-dot"></i>
+      </button>
+      <div class="bme-theme-picker">
+        <button
+          class="bme-theme-picker-btn"
+          id="bme-theme-picker-btn"
+          title="Chuyển đổi chủ đề"
+          type="button"
+        >
+          <i class="fa-solid fa-palette"></i>
+        </button>
+        <div class="bme-theme-dropdown" id="bme-theme-dropdown">
+          <button class="bme-theme-option" data-theme="crimson" type="button">
+            <span class="bme-theme-swatch" style="background: #e94560"></span
+            >Tổng hợp đỏ thẫm
+          </button>
+          <button class="bme-theme-option" data-theme="cyan" type="button">
+            <span class="bme-theme-swatch" style="background: #00e5ff"></span
+            >Xanh lam neon
+          </button>
+          <button class="bme-theme-option" data-theme="amber" type="button">
+            <span class="bme-theme-swatch" style="background: #ffb300"></span
+            >Thiết bị đầu cuối hổ phách
+          </button>
+          <button class="bme-theme-option" data-theme="violet" type="button">
+            <span class="bme-theme-swatch" style="background: #b388ff"></span
+            >Sương mù tím mờ ảo
+          </button>
+        </div>
+      </div>
+      <button
+        class="bme-panel-close"
+        id="bme-panel-close"
+        title="Đóng"
+        type="button"
+      >
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="bme-panel-body">
+      <div class="bme-panel-sidebar">
+        <div class="bme-tab-list">
+          <button class="bme-tab-btn active" data-tab="dashboard" type="button">
+            <i class="fa-solid fa-chart-simple"></i>
+            <span>Tổng quan</span>
+          </button>
+          <button class="bme-tab-btn" data-tab="memory" type="button">
+            <i class="fa-solid fa-brain"></i>
+            <span>Ký ức</span>
+          </button>
+          <button class="bme-tab-btn" data-tab="injection" type="button">
+            <i class="fa-solid fa-syringe"></i>
+            <span>Chèn vào</span>
+          </button>
+          <button class="bme-tab-btn" data-tab="actions" type="button">
+            <i class="fa-solid fa-gear"></i>
+            <span>Thao tác</span>
+          </button>
+          <button class="bme-tab-btn" data-tab="config" type="button">
+            <i class="fa-solid fa-sliders"></i>
+            <span>Cấu hình</span>
+          </button>
+        </div>
+
+        <div class="bme-config-sidebar" id="bme-config-sidebar">
+          <div class="bme-config-sidebar-header">
+            <div class="bme-config-sidebar-kicker">Không gian làm việc cấu hình</div>
+            <div class="bme-config-sidebar-title">ST-BME Cài đặt</div>
+            <div class="bme-config-sidebar-help">
+              Chuyển đổi trang cấu hình ở bên trái, xem biểu mẫu cài đặt đầy đủ tương ứng ở bên phải.
+            </div>
+          </div>
+          <div class="bme-config-nav bme-config-nav-desktop">
+            <button
+              class="bme-config-nav-btn active"
+              data-config-section="api"
+              type="button"
+            >
+              <i class="fa-solid fa-plug"></i>
+              <span>API Cấu hình</span>
+            </button>
+            <button
+              class="bme-config-nav-btn"
+              data-config-section="toggles"
+              type="button"
+            >
+              <i class="fa-solid fa-toggle-on"></i>
+              <span>Công tắc tính năng</span>
+            </button>
+            <button
+              class="bme-config-nav-btn"
+              data-config-section="advanced"
+              type="button"
+            >
+              <i class="fa-solid fa-sliders"></i>
+              <span>Thông số chi tiết</span>
+            </button>
+            <button
+              class="bme-config-nav-btn"
+              data-config-section="prompts"
+              type="button"
+            >
+              <i class="fa-solid fa-scroll"></i>
+              <span>Cài đặt sẵn nhiệm vụ</span>
+            </button>
+            <button
+              class="bme-config-nav-btn"
+              data-config-section="trace"
+              type="button"
+            >
+              <i class="fa-solid fa-route"></i>
+              <span>&#28040;&#24687;&#36861;&#36394;</span>
+            </button>
+            <button
+              class="bme-config-nav-btn"
+              data-config-section="appearance"
+              type="button"
+            >
+              <i class="fa-solid fa-palette"></i>
+              <span>Giao diện bảng điều khiển</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bme-tab-content">
+          <div class="bme-tab-pane active" id="bme-pane-dashboard">
+            <div class="bme-stats-grid">
+              <div class="bme-stat-card">
+                <div class="bme-stat-label">Nút hoạt động</div>
+                <div class="bme-stat-value" id="bme-stat-nodes">0</div>
+              </div>
+              <div class="bme-stat-card">
+                <div class="bme-stat-label">Kết nối cạnh</div>
+                <div class="bme-stat-value" id="bme-stat-edges">0</div>
+              </div>
+              <div class="bme-stat-card">
+                <div class="bme-stat-label">Đã lưu trữ</div>
+                <div class="bme-stat-value" id="bme-stat-archived">0</div>
+              </div>
+              <div class="bme-stat-card">
+                <div class="bme-stat-label">Tỷ lệ phân mảnh</div>
+                <div class="bme-stat-value warning" id="bme-stat-frag">0%</div>
+              </div>
+            </div>
+
+            <div class="bme-config-card">
+              <div class="bme-section-header">Trạng thái hoạt động</div>
+              <div class="bme-config-row">
+                <label>Trò chuyện hiện tại</label>
+                <div class="bme-recent-meta" id="bme-status-chat-id">—</div>
+              </div>
+              <div class="bme-config-row">
+                <label>Trạng thái lịch sử</label>
+                <div class="bme-recent-meta" id="bme-status-history">—</div>
+              </div>
+              <div class="bme-config-row">
+                <label>Trạng thái vector</label>
+                <div class="bme-recent-meta" id="bme-status-vector">—</div>
+              </div>
+              <div class="bme-config-row">
+                <label>Khôi phục gần đây</label>
+                <div class="bme-recent-meta" id="bme-status-recovery">—</div>
+              </div>
+              <div class="bme-config-row">
+                <label>Trích xuất gần đây</label>
+                <div class="bme-recent-meta" id="bme-status-last-extract">
+                  —
+                </div>
+              </div>
+              <div class="bme-config-row">
+                <label>Vector gần đây</label>
+                <div class="bme-recent-meta" id="bme-status-last-vector">—</div>
+              </div>
+              <div class="bme-config-row">
+                <label>Gợi nhớ gần đây</label>
+                <div class="bme-recent-meta" id="bme-status-last-recall">—</div>
+              </div>
+            </div>
+
+            <div class="bme-mobile-graph-preview" id="bme-mobile-graph-area">
+              <canvas id="bme-mobile-graph-canvas"></canvas>
+              <div class="bme-graph-overlay" id="bme-mobile-graph-overlay" hidden>
+                <div class="bme-graph-overlay__text" id="bme-mobile-graph-overlay-text">
+                  Đang tải biểu đồ trò chuyện hiện tại
+                </div>
+              </div>
+              <span class="bme-mobile-graph-label">REALTIME</span>
+            </div>
+            <div
+              class="bme-graph-statusbar bme-mobile-graph-status"
+              id="bme-mobile-graph-status"
+            >
+              <span><span class="bme-status-dot"></span>NODE_SYNC_ACTIVE</span>
+            </div>
+
+            <div class="bme-section-header">Trích xuất gần đây</div>
+            <ul class="bme-recent-list" id="bme-recent-extract"></ul>
+
+            <div class="bme-section-header">Gợi nhớ gần đây</div>
+            <ul class="bme-recent-list" id="bme-recent-recall"></ul>
+          </div>
+
+          <div class="bme-tab-pane" id="bme-pane-memory">
+            <div class="bme-search-bar">
+              <input
+                type="text"
+                class="bme-search-input"
+                id="bme-memory-search"
+                placeholder="Tìm kiếm nút ký ức..."
+              />
+              <input
+                type="text"
+                class="bme-search-input"
+                id="bme-memory-region-filter"
+                placeholder="Lọc theo khu vực..."
+              />
+              <select class="bme-filter-select" id="bme-memory-filter">
+                <option value="all">Tất cả</option>
+                <option value="scope:objective">Khách quan</option>
+                <option value="scope:characterPov">Nhân vật POV</option>
+                <option value="scope:userPov">Người dùng POV</option>
+                <option value="pov_memory">Ký ức chủ quan</option>
+                <option value="character">Nhân vật</option>
+                <option value="event">Sự kiện</option>
+                <option value="location">Địa điểm</option>
+                <option value="thread">Manh mối</option>
+                <option value="rule">Quy tắc</option>
+                <option value="synopsis">Tóm tắt</option>
+                <option value="reflection">Phản tư</option>
+              </select>
+            </div>
+            <ul class="bme-memory-list" id="bme-memory-list"></ul>
+          </div>
+
+          <div class="bme-tab-pane" id="bme-pane-injection">
+            <div id="bme-injection-content"></div>
+            <div
+              class="bme-injection-token-count"
+              id="bme-injection-tokens"
+            ></div>
+          </div>
+
+          <div class="bme-tab-pane" id="bme-pane-actions">
+            <div class="bme-action-groups">
+              <div class="bme-action-guard-banner" id="bme-action-guard-banner" hidden></div>
+              <!-- Thao tác ký ức -->
+              <div class="bme-action-group">
+                <div class="bme-action-group-header">
+                  <span class="bme-action-group-title">Thao tác ký ức</span>
+                  <span class="bme-action-group-sub">Gọi LLM Xử lý nút ký ức</span>
+                </div>
+                <div class="bme-action-grid">
+                  <button class="bme-action-btn" id="bme-act-extract" type="button">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Trích xuất thủ công</span>
+                  </button>
+                  <button class="bme-action-btn" id="bme-act-compress" type="button">
+                    <i class="fa-solid fa-compress"></i>
+                    <span>Nén thủ công</span>
+                  </button>
+                  <button class="bme-action-btn" id="bme-act-synopsis" type="button">
+                    <i class="fa-solid fa-scroll"></i>
+                    <span>Cập nhật tóm tắt</span>
+                  </button>
+                  <button class="bme-action-btn" id="bme-act-evolve" type="button">
+                    <i class="fa-solid fa-dna"></i>
+                    <span>Ép buộc tiến hóa</span>
+                  </button>
+                  <button class="bme-action-btn" id="bme-act-sleep" type="button">
+                    <i class="fa-solid fa-moon"></i>
+                    <span>Thực thi lãng quên</span>
+                  </button>
+                  <button class="bme-action-btn" id="bme-act-undo-maintenance" type="button">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>Hoàn tác bảo trì gần đây</span>
+                  </button>
+                  <button class="bme-action-btn" id="bme-act-reroll" type="button">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>Trích xuất lại</span>
+                  </button>
+                </div>
+                <div class="bme-action-group-extra">
+                  <div class="bme-config-help">
+                    Trích xuất lại: Khôi phục kết quả trích xuất của tầng được chỉ định và các tầng sau đó rồi làm lại. Để trống thì chỉ làm lại mới nhất AI tầng.
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-reroll-floor">Tầng bắt đầu</label>
+                    <input
+                      id="bme-reroll-floor"
+                      class="bme-config-input"
+                      type="number"
+                      min="0"
+                      max="999999"
+                      placeholder="Để trống = Mới nhất AI Tầng"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Thao tác vector -->
+              <div class="bme-action-group">
+                <div class="bme-action-group-header">
+                  <span class="bme-action-group-title">Thao tác vector</span>
+                  <span class="bme-action-group-sub">Gọi Embedding API Tính toán vector nút</span>
+                </div>
+                <div class="bme-action-grid">
+                  <button class="bme-action-btn" id="bme-act-vector-rebuild" type="button">
+                    <i class="fa-solid fa-database"></i>
+                    <span>Tái tạo vector</span>
+                  </button>
+                  <button class="bme-action-btn" id="bme-act-vector-range" type="button">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>Tái tạo theo phạm vi</span>
+                  </button>
+                  <button class="bme-action-btn" id="bme-act-vector-reembed" type="button">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Nhúng lại kết nối trực tiếp</span>
+                  </button>
+                </div>
+                <div class="bme-action-group-extra">
+                  <div class="bme-config-help">
+                    Tái tạo theo phạm vi: Chỉ tái tạo vector nút giao với phạm vi tầng được chỉ định. Khi để trống, mặc định xử lý theo toàn bộ đoạn trò chuyện.
+                  </div>
+                  <div class="bme-action-range-row">
+                    <div class="bme-config-row">
+                      <label for="bme-range-start">Tầng bắt đầu</label>
+                      <input
+                        id="bme-range-start"
+                        class="bme-config-input"
+                        type="number"
+                        min="0"
+                        max="999999"
+                      />
+                    </div>
+                    <div class="bme-config-row">
+                      <label for="bme-range-end">Tầng kết thúc</label>
+                      <input
+                        id="bme-range-end"
+                        class="bme-config-input"
+                        type="number"
+                        min="0"
+                        max="999999"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quản lý biểu đồ -->
+              <div class="bme-action-group">
+                <div class="bme-action-group-header">
+                  <span class="bme-action-group-title">Quản lý biểu đồ</span>
+                  <span class="bme-action-group-sub">Nhập xuất và thao tác nguy hiểm</span>
+                </div>
+                <div class="bme-action-grid">
+                  <button class="bme-action-btn" id="bme-act-export" type="button">
+                    <i class="fa-solid fa-file-export"></i>
+                    <span>Xuất biểu đồ</span>
+                  </button>
+                  <button class="bme-action-btn" id="bme-act-import" type="button">
+                    <i class="fa-solid fa-file-import"></i>
+                    <span>Nhập biểu đồ</span>
+                  </button>
+                  <button class="bme-action-btn danger" id="bme-act-rebuild" type="button">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span>Tái tạo biểu đồ</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bme-tab-pane" id="bme-pane-config">
+            <div class="bme-config-placeholder">
+              <div class="bme-config-placeholder-title">
+                Cấu hình đã chuyển sang không gian làm việc bên phải
+              </div>
+              <div class="bme-config-placeholder-help">
+                Điều hướng phụ bên trái phụ trách chuyển trang, bên phải hiển thị biểu mẫu cấu hình hoàn chỉnh.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bme-resize-handle" id="bme-resize-handle"></div>
+
+      <div class="bme-panel-main">
+        <div class="bme-graph-workspace" id="bme-graph-workspace">
+          <div class="bme-graph-toolbar">
+            <div class="bme-graph-toolbar-title">
+              <i class="fa-solid fa-diagram-project"></i>
+              <span>Biểu đồ thời gian thực</span>
+            </div>
+            <div class="bme-graph-controls">
+              <button id="bme-graph-zoom-in" title="Phóng to" type="button">
+                <i class="fa-solid fa-plus"></i>
+              </button>
+              <button id="bme-graph-zoom-out" title="Thu nhỏ" type="button">
+                <i class="fa-solid fa-minus"></i>
+              </button>
+              <button id="bme-graph-reset" title="Đặt lại" type="button">
+                <i class="fa-solid fa-arrows-rotate"></i>
+              </button>
+            </div>
+          </div>
+
+          <canvas id="bme-graph-canvas"></canvas>
+          <div class="bme-graph-overlay" id="bme-graph-overlay" hidden>
+            <div class="bme-graph-overlay__text" id="bme-graph-overlay-text">
+              Đang tải biểu đồ trò chuyện hiện tại
+            </div>
+          </div>
+
+          <div class="bme-graph-legend" id="bme-graph-legend"></div>
+
+          <div class="bme-graph-statusbar">
+            <span
+              ><span class="bme-status-dot"></span
+              ><span id="bme-status-text">READY</span></span
+            >
+            <span id="bme-status-meta">NODES: 0 | EDGES: 0</span>
+          </div>
+
+          <div class="bme-node-detail" id="bme-node-detail">
+            <div class="bme-node-detail-header">
+              <h3 id="bme-detail-title">Chi tiết nút</h3>
+              <button
+                class="bme-panel-close"
+                id="bme-detail-close"
+                type="button"
+              >
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+            <div id="bme-detail-body"></div>
+          </div>
+        </div>
+
+        <div class="bme-config-workspace" id="bme-config-workspace">
+          <div class="bme-config-workspace-header">
+            <div>
+              <div class="bme-config-workspace-kicker">Cấu hình</div>
+              <h2 class="bme-config-workspace-title">ST-BME Không gian làm việc cấu hình</h2>
+              <p class="bme-config-workspace-desc">
+                Tại đây tập trung cấu hình mô hình ký ức thứ hai, công tắc tính năng, thông số chi tiết, cài đặt sẵn nhiệm vụ và chủ đề bảng điều khiển.
+              </p>
+            </div>
+            <div class="bme-config-workspace-actions">
+              <button class="bme-config-launch-btn" id="bme-open-ena-planner" type="button">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Ena Planner Cài đặt</span>
+              </button>
+              <div class="bme-config-launch-hint" id="bme-open-ena-planner-hint">
+                Đang kiểm tra...
+              </div>
+            </div>
+          </div>
+
+          <div class="bme-config-nav bme-config-nav-mobile">
+            <button
+              class="bme-config-nav-btn active"
+              data-config-section="api"
+              type="button"
+            >
+              <i class="fa-solid fa-plug"></i>
+              <span>API Cấu hình</span>
+            </button>
+            <button
+              class="bme-config-nav-btn"
+              data-config-section="toggles"
+              type="button"
+            >
+              <i class="fa-solid fa-toggle-on"></i>
+              <span>Công tắc tính năng</span>
+            </button>
+            <button
+              class="bme-config-nav-btn"
+              data-config-section="advanced"
+              type="button"
+            >
+              <i class="fa-solid fa-sliders"></i>
+              <span>Thông số chi tiết</span>
+            </button>
+            <button
+              class="bme-config-nav-btn"
+              data-config-section="prompts"
+              type="button"
+            >
+              <i class="fa-solid fa-scroll"></i>
+              <span>Cài đặt sẵn nhiệm vụ</span>
+            </button>
+            <button
+              class="bme-config-nav-btn"
+              data-config-section="appearance"
+              type="button"
+            >
+              <i class="fa-solid fa-palette"></i>
+              <span>Giao diện bảng điều khiển</span>
+            </button>
+          </div>
+
+          <div class="bme-config-sections">
+            <section
+              class="bme-config-section active"
+              data-config-section="api"
+            >
+              <div class="bme-config-section-head">
+                <div class="bme-config-section-kicker">API Cấu hình</div>
+                <h3 class="bme-config-section-title">Kết nối mô hình và truy cập vector</h3>
+                <p class="bme-config-section-desc">
+                  Quản lý thống nhất ký ức độc lập LLM và Embedding
+                  phương thức kết nối, giữ lại proxy backend hiện có và logic dự phòng kết nối trực tiếp.
+                </p>
+              </div>
+
+              <div class="bme-config-grid bme-config-grid-2">
+                <div class="bme-config-card">
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Ký ức LLM</div>
+                      <div class="bme-config-card-subtitle">
+                        Khi để trống sẽ sử dụng lại mô hình trò chuyện hiện tại; sau khi điền sẽ đi qua proxy hiện có chuyển tiếp đến OpenAI
+                        giao diện tương thích.
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-llm-url">LLM API Địa chỉ</label>
+                    <input
+                      id="bme-setting-llm-url"
+                      class="bme-config-input"
+                      type="text"
+                      placeholder="https://api.openai.com/v1"
+                    />
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-llm-key">LLM API Key</label>
+                    <input
+                      id="bme-setting-llm-key"
+                      class="bme-config-input"
+                      type="password"
+                      placeholder="sk-..."
+                    />
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-llm-model">LLM Mô hình</label>
+                    <input
+                      id="bme-setting-llm-model"
+                      class="bme-config-input"
+                      type="text"
+                      placeholder="gpt-4.1-mini / qwen-max / deepseek-chat"
+                    />
+                  </div>
+                  <div class="bme-model-fetch-block">
+                    <button
+                      class="bme-config-secondary-btn"
+                      id="bme-fetch-llm-models"
+                      type="button"
+                    >
+                      <i class="fa-solid fa-rotate"></i>
+                      <span>Kéo mô hình</span>
+                    </button>
+                    <select
+                      id="bme-select-llm-model"
+                      class="bme-config-input bme-model-select"
+                      style="display: none"
+                    >
+                      <option value="">Chọn mô hình từ kết quả kéo</option>
+                    </select>
+                  </div>
+                  <div class="bme-config-actions">
+                    <button
+                      class="bme-config-test-btn"
+                      id="bme-test-llm"
+                      type="button"
+                    >
+                      <i class="fa-solid fa-plug"></i>
+                      <span>Kiểm tra ký ức LLM</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="bme-config-card">
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Embedding</div>
+                      <div class="bme-config-card-subtitle">
+                        Chế độ backend ưu tiên sử dụng lại nguồn vector Tavern, chế độ kết nối trực tiếp giữ lại độc lập
+                        URL/Key/Model。
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-embed-mode">Chế độ vector</label>
+                    <select
+                      id="bme-setting-embed-mode"
+                      class="bme-config-input"
+                    >
+                      <option value="backend">Chỉ mục backend</option>
+                      <option value="direct">Dự phòng kết nối trực tiếp</option>
+                    </select>
+                  </div>
+
+                  <div id="bme-embed-backend-fields">
+                    <div class="bme-config-row">
+                      <label for="bme-setting-embed-backend-source"
+                        >Nguồn vector backend</label
+                      >
+                      <select
+                        id="bme-setting-embed-backend-source"
+                        class="bme-config-input"
+                      >
+                        <option value="openai">OpenAI</option>
+                        <option value="openrouter">OpenRouter</option>
+                        <option value="cohere">Cohere</option>
+                        <option value="mistral">Mistral</option>
+                        <option value="electronhub">Electron Hub</option>
+                        <option value="chutes">Chutes</option>
+                        <option value="nanogpt">NanoGPT</option>
+                        <option value="ollama">Ollama</option>
+                        <option value="llamacpp">llama.cpp</option>
+                        <option value="vllm">vLLM</option>
+                      </select>
+                    </div>
+                    <div class="bme-config-row">
+                      <label for="bme-setting-embed-backend-model"
+                        >Mô hình backend</label
+                      >
+                      <input
+                        id="bme-setting-embed-backend-model"
+                        class="bme-config-input"
+                        type="text"
+                        placeholder="text-embedding-3-small / nomic-embed-text / BAAI/bge-m3"
+                      />
+                    </div>
+                    <div class="bme-model-fetch-block">
+                      <button
+                        class="bme-config-secondary-btn"
+                        id="bme-fetch-embed-backend-models"
+                        type="button"
+                      >
+                        <i class="fa-solid fa-rotate"></i>
+                        <span>Kéo mô hình</span>
+                      </button>
+                      <select
+                        id="bme-select-embed-backend-model"
+                        class="bme-config-input bme-model-select"
+                        style="display: none"
+                      >
+                        <option value="">Chọn mô hình từ kết quả kéo</option>
+                      </select>
+                    </div>
+                    <div class="bme-config-row">
+                      <label for="bme-setting-embed-backend-url"
+                        >Backend API Địa chỉ</label
+                      >
+                      <input
+                        id="bme-setting-embed-backend-url"
+                        class="bme-config-input"
+                        type="text"
+                        placeholder="Chỉ Ollama / llama.cpp / vLLM Cần điền"
+                      />
+                    </div>
+                    <div class="bme-config-row inline">
+                      <label
+                        class="checkbox_label"
+                        for="bme-setting-embed-auto-suffix"
+                      >
+                        <input
+                          id="bme-setting-embed-auto-suffix"
+                          type="checkbox"
+                        />
+                        <span>Tự động hoàn thành /embeddings Hậu tố</span>
+                      </label>
+                    </div>
+                    <div class="bme-config-help">
+                      Nếu trang hiện tại là HTTPS Và bạn điền là
+                      HTTP，Trình duyệt cục bộ có thể chặn nội dung hỗn hợp; khi triển khai từ xa, vui lòng ưu tiên sử dụng
+                      HTTPS hoặc lối vào cùng nguồn mà máy chủ có thể truy cập.
+                    </div>
+                  </div>
+
+                  <div id="bme-embed-direct-fields">
+                    <div class="bme-config-help">
+                      Chế độ kết nối trực tiếp sẽ sử dụng nhóm cấu hình độc lập dưới đây.
+                    </div>
+                    <div class="bme-config-row">
+                      <label for="bme-setting-embed-url"
+                        >Embedding API Địa chỉ</label
+                      >
+                      <input
+                        id="bme-setting-embed-url"
+                        class="bme-config-input"
+                        type="text"
+                        placeholder="https://api.openai.com/v1"
+                      />
+                    </div>
+                    <div class="bme-config-row">
+                      <label for="bme-setting-embed-key"
+                        >Embedding API Key</label
+                      >
+                      <input
+                        id="bme-setting-embed-key"
+                        class="bme-config-input"
+                        type="password"
+                        placeholder="sk-..."
+                      />
+                    </div>
+                    <div class="bme-config-row">
+                      <label for="bme-setting-embed-model"
+                        >Embedding Mô hình</label
+                      >
+                      <input
+                        id="bme-setting-embed-model"
+                        class="bme-config-input"
+                        type="text"
+                        placeholder="text-embedding-3-small"
+                      />
+                    </div>
+                    <div class="bme-model-fetch-block">
+                      <button
+                        class="bme-config-secondary-btn"
+                        id="bme-fetch-embed-direct-models"
+                        type="button"
+                      >
+                        <i class="fa-solid fa-rotate"></i>
+                        <span>Kéo mô hình</span>
+                      </button>
+                      <select
+                        id="bme-select-embed-direct-model"
+                        class="bme-config-input bme-model-select"
+                        style="display: none"
+                      >
+                        <option value="">Chọn mô hình từ kết quả kéo</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="bme-config-actions">
+                    <button
+                      class="bme-config-test-btn"
+                      id="bme-test-embedding"
+                      type="button"
+                    >
+                      <i class="fa-solid fa-plug"></i>
+                      <span>Kiểm tra Embedding</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <details
+                class="bme-config-card bme-collapsible-card"
+                id="bme-advanced-network-settings"
+              >
+                <summary class="bme-config-card-head bme-collapsible-summary">
+                  <div>
+                    <div class="bme-config-card-title">Cài đặt mạng nâng cao</div>
+                    <div class="bme-config-card-subtitle">
+                      Mặc định thu gọn; điều khiển thống nhất
+                      LLM、Embedding、Yêu cầu vector backend và vector cục bộ hết hạn.
+                    </div>
+                  </div>
+                  <span class="bme-collapsible-indicator" aria-hidden="true">
+                    <i class="fa-solid fa-chevron-down"></i>
+                  </span>
+                </summary>
+                <div class="bme-config-row">
+                  <label for="bme-setting-timeout-ms">Thời gian hết hạn thống nhất (mili giây)</label>
+                  <input
+                    id="bme-setting-timeout-ms"
+                    class="bme-config-input"
+                    type="number"
+                    min="1000"
+                    step="1000"
+                    placeholder="300000"
+                  />
+                </div>
+                <div class="bme-config-help">
+                  Giá trị mặc định là 300000ms（5
+                  phút). Khi để trống hoặc điền giá trị không hợp lệ sẽ khôi phục về giá trị mặc định.
+                </div>
+              </details>
+            </section>
+
+            <section class="bme-config-section" data-config-section="toggles">
+              <div class="bme-config-section-head">
+                <div class="bme-config-section-kicker">Công tắc tính năng</div>
+                <h3 class="bme-config-section-title">Liên kết chính và khả năng tăng cường</h3>
+                <p class="bme-config-section-desc">
+                  Trước tiên quyết định những khả năng nào tham gia vào liên kết ký ức, sau đó vào thông số chi tiết để tinh chỉnh hành vi của từng mô-đun.
+                </p>
+              </div>
+
+              <div class="bme-config-grid bme-config-grid-2">
+                <div class="bme-config-card">
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Khả năng cốt lõi</div>
+                      <div class="bme-config-card-subtitle">
+                        Quyết định xem liên kết ký ức chính có hoạt động hay không, cũng như các khả năng tăng cường thường dùng có được bật hay không.
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bme-toggle-list">
+                    <label class="bme-toggle-item" for="bme-setting-enabled">
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title"
+                          >Bật ST-BME Ký ức tự động</span
+                        >
+                        <span class="bme-toggle-desc"
+                          >Bật trích xuất tự động, ghi và bảo trì biểu đồ.</span
+                        >
+                      </span>
+                      <input id="bme-setting-enabled" type="checkbox" />
+                    </label>
+                    <label
+                      class="bme-toggle-item"
+                      for="bme-setting-recall-enabled"
+                    >
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title">Bật gợi nhớ ký ức trước khi tạo</span>
+                        <span class="bme-toggle-desc"
+                          >Truy xuất các ký ức liên quan và chèn vào trước khi tạo prompt。</span
+                        >
+                      </span>
+                      <input id="bme-setting-recall-enabled" type="checkbox" />
+                    </label>
+                    <label
+                      class="bme-toggle-item"
+                      for="bme-setting-consolidation-enabled"
+                    >
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title">Bật tích hợp ký ức</span>
+                        <span class="bme-toggle-desc"
+                          >Loại bỏ trùng lặp/Phát hiện xung đột + Sửa đổi ngược ký ức hiện có + Thiết lập cạnh liên kết.</span
+                        >
+                      </span>
+                      <input
+                        id="bme-setting-consolidation-enabled"
+                        type="checkbox"
+                      />
+                    </label>
+                    <label
+                      class="bme-toggle-item"
+                      for="bme-setting-synopsis-enabled"
+                    >
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title">Bật tóm tắt toàn cục</span>
+                        <span class="bme-toggle-desc"
+                          >Tạo nút tổng kết toàn cục cấp câu chuyện theo chu kỳ.</span
+                        >
+                      </span>
+                      <input
+                        id="bme-setting-synopsis-enabled"
+                        type="checkbox"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div class="bme-config-card">
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Khả năng tăng cường</div>
+                      <div class="bme-config-card-subtitle">
+                        Mô-đun tùy chọn dùng để bổ sung liên kết gợi nhớ, bảo trì nén và quan sát tự sự dài hạn.
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bme-toggle-list">
+                    <label
+                      class="bme-toggle-item"
+                      for="bme-setting-visibility-enabled"
+                    >
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title">Bật ranh giới nhận thức</span>
+                        <span class="bme-toggle-desc"
+                          >Giới hạn nhân vật chỉ truy cập những ký ức mà họ có thể nhận thức được.</span
+                        >
+                      </span>
+                      <input
+                        id="bme-setting-visibility-enabled"
+                        type="checkbox"
+                      />
+                    </label>
+                    <label
+                      class="bme-toggle-item"
+                      for="bme-setting-cross-recall-enabled"
+                    >
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title">Bật truy xuất chéo</span>
+                        <span class="bme-toggle-desc"
+                          >Mở rộng đến vùng lân cận nhiều bước và gợi nhớ xuyên manh mối.</span
+                        >
+                      </span>
+                      <input
+                        id="bme-setting-cross-recall-enabled"
+                        type="checkbox"
+                      />
+                    </label>
+                    <label
+                      class="bme-toggle-item"
+                      for="bme-setting-smart-trigger-enabled"
+                    >
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title">Bật kích hoạt bất ngờ</span>
+                        <span class="bme-toggle-desc"
+                          >Tăng độ nhạy trích xuất khi có lượng thông tin cao hoặc ở chế độ được chỉ định.</span
+                        >
+                      </span>
+                      <input
+                        id="bme-setting-smart-trigger-enabled"
+                        type="checkbox"
+                      />
+                    </label>
+                    <label
+                      class="bme-toggle-item"
+                      for="bme-setting-sleep-cycle-enabled"
+                    >
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title">Bật chủ động lãng quên</span>
+                        <span class="bme-toggle-desc"
+                          >Dọn dẹp định kỳ các nút có giá trị thấp (lưu trữ).</span
+                        >
+                      </span>
+                      <input
+                        id="bme-setting-sleep-cycle-enabled"
+                        type="checkbox"
+                      />
+                    </label>
+                    <label
+                      class="bme-toggle-item"
+                      for="bme-setting-auto-compression-enabled"
+                    >
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title">Bật nén tự động</span>
+                        <span class="bme-toggle-desc"
+                          >Thực hiện nén theo cấp bậc dựa trên chu kỳ trích xuất, giảm thiểu việc các ký ức cùng loại càng tích tụ càng phân tán.</span
+                        >
+                      </span>
+                      <input
+                        id="bme-setting-auto-compression-enabled"
+                        type="checkbox"
+                      />
+                    </label>
+                    <label
+                      class="bme-toggle-item"
+                      for="bme-setting-prob-recall-enabled"
+                    >
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title">Bật gợi nhớ theo xác suất</span>
+                        <span class="bme-toggle-desc"
+                          >Cho phép một lượng nhỏ ký ức liên quan yếu lọt vào danh sách theo xác suất.</span
+                        >
+                      </span>
+                      <input
+                        id="bme-setting-prob-recall-enabled"
+                        type="checkbox"
+                      />
+                    </label>
+                    <label
+                      class="bme-toggle-item"
+                      for="bme-setting-reflection-enabled"
+                    >
+                      <span class="bme-toggle-copy">
+                        <span class="bme-toggle-title">Bật phản tư</span>
+                        <span class="bme-toggle-desc"
+                          >Tạo phản tư tự sự dài hạn và điểm đáng chú ý theo chu kỳ.</span
+                        >
+                      </span>
+                      <input
+                        id="bme-setting-reflection-enabled"
+                        type="checkbox"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div class="bme-config-card">
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Ẩn tầng cũ</div>
+                      <div class="bme-config-card-subtitle">
+                        Không xóa nội dung trò chuyện, chỉ tạm thời đánh dấu các tầng cũ hơn thành tin nhắn hệ thống, để phản hồi chính và ST-BME bản thân khi đọc trò chuyện sẽ cùng bỏ qua chúng.
+                      </div>
+                    </div>
+                  </div>
+                  <label
+                    class="bme-toggle-item"
+                    for="bme-setting-hide-old-messages-enabled"
+                  >
+                    <span class="bme-toggle-copy">
+                      <span class="bme-toggle-title">Bật ẩn tầng cũ</span>
+                      <span class="bme-toggle-desc">
+                        Phù hợp cho người thích trò chuyện dài token。Chuyển đổi trò chuyện sẽ tự động áp dụng lại, không xóa tầng gốc.
+                      </span>
+                    </span>
+                    <input
+                      id="bme-setting-hide-old-messages-enabled"
+                      type="checkbox"
+                    />
+                  </label>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-hide-old-messages-keep-last-n">
+                      Giữ lại gần đây N tin nhắn
+                    </label>
+                    <input
+                      id="bme-setting-hide-old-messages-keep-last-n"
+                      class="bme-config-input"
+                      type="number"
+                      min="0"
+                      max="200"
+                      placeholder="0 = Không ẩn"
+                    />
+                  </div>
+                  <div class="bme-config-help">
+                    Cài đặt sau khi sửa đổi sẽ tự động có hiệu lực.`0` biểu thị không ẩn;“Hủy toàn bộ ẩn”sẽ ngay lập tức đem trong trò chuyện hiện tại do ST-BME các tầng đã ẩn khôi phục lại.
+                  </div>
+                  <div class="bme-config-actions">
+                    <button
+                      class="bme-config-secondary-btn"
+                      id="bme-apply-hide-settings"
+                      type="button"
+                    >
+                      <i class="fa-solid fa-eye-slash"></i>
+                      <span>Áp dụng lại ẩn hiện tại</span>
+                    </button>
+                    <button
+                      class="bme-config-secondary-btn"
+                      id="bme-clear-hide-settings"
+                      type="button"
+                    >
+                      <i class="fa-solid fa-eye"></i>
+                      <span>Hủy toàn bộ ẩn</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="bme-config-card">
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Thông tin nhắc nhở</div>
+                      <div class="bme-config-card-subtitle">
+                        Kiểm soát kiểu hiển thị của các thông báo trên cùng như trích xuất, gợi nhớ, v.v.
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-notice-display-mode">Chế độ hiển thị</label>
+                    <select
+                      id="bme-setting-notice-display-mode"
+                      class="bme-config-input"
+                    >
+                      <option value="normal">Bình thường</option>
+                      <option value="compact">Rút gọn (chỉ hiển thị tiêu đề)</option>
+                    </select>
+                  </div>
+                  <div class="bme-config-help">
+                    Chế độ rút gọn sẽ nén các lời nhắc trong công việc thành thẻ tiêu đề; lỗi và cảnh báo vẫn hiển thị nội dung đầy đủ, tránh việc thông tin quan trọng bị ẩn.
+                  </div>
+                </div>
+
+                <div class="bme-config-card">
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Làm đẹp đầu vào của người dùng</div>
+                      <div class="bme-config-card-subtitle">
+                        Kiểm soát Recall Card Có tiếp quản cách hiển thị đầu vào của người dùng trong lượt này hay không, không ảnh hưởng đến gợi nhớ và chèn vào thực tế.
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-recall-card-user-input-display-mode">
+                      Chế độ hiển thị
+                    </label>
+                    <select
+                      id="bme-setting-recall-card-user-input-display-mode"
+                      class="bme-config-input"
+                    >
+                      <option value="off">Tắt làm đẹp, chỉ hiển thị đầu vào gốc</option>
+                      <option value="beautify_only">
+                        Do Recall Card tiếp quản hiển thị, và ẩn đầu vào gốc
+                      </option>
+                      <option value="mirror">Recall Card Hiển thị đồng thời với đầu vào gốc</option>
+                    </select>
+                  </div>
+                  <div class="bme-config-help">
+                    Chỉ điều chỉnh cách hiển thị trong tầng trò chuyện, không thay đổi gợi nhớ ký ức, chèn vào prompt hoặc nội dung gửi thực tế của tin nhắn.
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="bme-config-section" data-config-section="advanced">
+              <div class="bme-config-section-head">
+                <div class="bme-config-section-kicker">Thông số chi tiết</div>
+                <h3 class="bme-config-section-title">Hành vi chi tiết và chiến lược chấm điểm</h3>
+                <p class="bme-config-section-desc">
+                  Ở đây tiếp nối các mục nâng cao trong trang cài đặt cũ. Nếu chức năng tương ứng bị tắt, tham số sẽ chuyển sang màu xám và nhắc nhở trước tiên đến“Công tắc tính năng”bật.
+                </p>
+              </div>
+
+              <div class="bme-config-grid bme-config-grid-2">
+                <div class="bme-config-card">
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Trích xuất</div>
+                      <div class="bme-config-card-subtitle">
+                        Kiểm soát tần suất trích xuất tự động và cửa sổ ngữ cảnh tính theo lượt. Mặc định 2
+                        lượt, thường xấp xỉ bằng việc bù về phía trước 4 tầng tin nhắn thông thường.
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-extract-every"
+                      >Mỗi N phản hồi trích xuất</label
+                    >
+                    <input
+                      id="bme-setting-extract-every"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="50"
+                    />
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-extract-context-turns"
+                      >Số lượt ngữ cảnh trích xuất</label
+                    >
+                    <input
+                      id="bme-setting-extract-context-turns"
+                      class="bme-config-input"
+                      type="number"
+                      min="0"
+                      max="20"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card"
+                  data-guard-settings="recallEnabled"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Gợi nhớ và chèn vào</div>
+                      <div class="bme-config-card-subtitle">
+                        Kiểm soát cấp độ chèn vào cuối cùng. Chèn vào hiện tại đi theo
+                        IN_CHAT@Depth，giá trị càng lớn càng xếp trước.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-inject-depth"
+                      >Độ sâu chèn (giá trị càng lớn càng xếp trước)</label
+                    >
+                    <input
+                      id="bme-setting-inject-depth"
+                      class="bme-config-input"
+                      type="number"
+                      min="0"
+                      max="9999"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card bme-stage-card"
+                  data-guard-settings="recallEnabled"
+                  data-stage-toggle-id="bme-setting-recall-vector-prefilter-enabled"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Lọc trước vector</div>
+                      <div class="bme-config-card-subtitle">
+                        Kiểm soát xem có bật truy xuất ứng viên vector hay không, cũng như đầu ra của giai đoạn vector Top-K
+                        chiều rộng.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <label
+                    class="bme-inline-checkbox"
+                    for="bme-setting-recall-vector-prefilter-enabled"
+                  >
+                    <input
+                      id="bme-setting-recall-vector-prefilter-enabled"
+                      type="checkbox"
+                    />
+                    <span>Bật lọc trước vector</span>
+                  </label>
+                  <div class="bme-config-row bme-stage-param">
+                    <label for="bme-setting-recall-top-k">Lọc trước vector Top-K</label>
+                    <input
+                      id="bme-setting-recall-top-k"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="100"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card bme-stage-card"
+                  data-guard-settings="recallEnabled"
+                  data-stage-toggle-id="bme-setting-recall-graph-diffusion-enabled"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Khuếch tán biểu đồ</div>
+                      <div class="bme-config-card-subtitle">
+                        Kiểm soát xem có tiếp tục khuếch tán ứng viên dọc theo cấu trúc biểu đồ hay không, cũng như giới hạn trên của các ứng viên được giữ lại trong giai đoạn khuếch tán.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <label
+                    class="bme-inline-checkbox"
+                    for="bme-setting-recall-graph-diffusion-enabled"
+                  >
+                    <input
+                      id="bme-setting-recall-graph-diffusion-enabled"
+                      type="checkbox"
+                    />
+                    <span>Bật khuếch tán biểu đồ</span>
+                  </label>
+                  <div class="bme-config-row bme-stage-param">
+                    <label for="bme-setting-recall-diffusion-top-k"
+                      >Khuếch tán biểu đồ Top-K</label
+                    >
+                    <input
+                      id="bme-setting-recall-diffusion-top-k"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="300"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card"
+                  data-guard-settings="recallEnabled"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Tăng cường gợi nhớ</div>
+                      <div class="bme-config-card-subtitle">
+                        Điều chỉnh đa ý định, kéo lại khuếch tán và chuỗi thời gian trước; việc sắp xếp ứng viên phía sau và bổ sung tín hiệu yếu được thu gọn vào trong.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <label
+                    class="bme-inline-checkbox"
+                    for="bme-setting-recall-multi-intent-enabled"
+                  >
+                    <input
+                      id="bme-setting-recall-multi-intent-enabled"
+                      type="checkbox"
+                    />
+                    <span>Bật chia tách đa ý định</span>
+                  </label>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-recall-multi-intent-max-segments"
+                      >Số đoạn chia tách tối đa</label
+                    >
+                    <input
+                      id="bme-setting-recall-multi-intent-max-segments"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="8"
+                    />
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-recall-teleport-alpha"
+                      >Cường độ kéo lại khuếch tán</label
+                    >
+                    <input
+                      id="bme-setting-recall-teleport-alpha"
+                      class="bme-config-input"
+                      type="number"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                    />
+                  </div>
+                  <label
+                    class="bme-inline-checkbox"
+                    for="bme-setting-recall-temporal-links-enabled"
+                  >
+                    <input
+                      id="bme-setting-recall-temporal-links-enabled"
+                      type="checkbox"
+                    />
+                    <span>Bật cạnh tổng hợp chuỗi thời gian</span>
+                  </label>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-recall-temporal-link-strength"
+                      >Cường độ chuỗi thời gian</label
+                    >
+                    <input
+                      id="bme-setting-recall-temporal-link-strength"
+                      class="bme-config-input"
+                      type="number"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                    />
+                  </div>
+                  <details
+                    class="bme-config-subdetails bme-collapsible-card"
+                    id="bme-recall-advanced-settings"
+                  >
+                    <summary class="bme-collapsible-summary bme-config-subdetails-summary">
+                      <div>
+                        <div class="bme-config-subgroup-title">Thêm mục nâng cao</div>
+                        <div class="bme-config-subgroup-desc">
+                          Bao gồm truy vấn hỗn hợp ngữ cảnh, bổ sung điểm văn bản, và DPP、Tăng cường đồng xuất hiện và gợi nhớ phần dư tín hiệu yếu.
+                        </div>
+                      </div>
+                      <span class="bme-collapsible-indicator" aria-hidden="true">
+                        <i class="fa-solid fa-chevron-down"></i>
+                      </span>
+                    </summary>
+                    <div class="bme-config-subgroup">
+                      <div class="bme-config-subgroup-title">Ký ức phạm vi</div>
+                      <div class="bme-config-subgroup-desc">
+                        Để gợi nhớ ưu tiên hiểu“Ai nhớ chuyện này như thế nào”và“Sự thật khách quan của khu vực hiện tại”，Tránh việc tất cả ký ức bị trộn lẫn với nhau bằng góc nhìn của Chúa.
+                      </div>
+                      <label
+                        class="bme-inline-checkbox"
+                        for="bme-setting-scoped-memory-enabled"
+                      >
+                        <input
+                          id="bme-setting-scoped-memory-enabled"
+                          type="checkbox"
+                        />
+                        <span>Bật gợi nhớ ký ức phạm vi</span>
+                      </label>
+                      <label
+                        class="bme-inline-checkbox"
+                        for="bme-setting-pov-memory-enabled"
+                      >
+                        <input
+                          id="bme-setting-pov-memory-enabled"
+                          type="checkbox"
+                        />
+                        <span>Bật nhân vật / Người dùng POV Ký ức</span>
+                      </label>
+                      <label
+                        class="bme-inline-checkbox"
+                        for="bme-setting-region-scoped-objective-enabled"
+                      >
+                        <input
+                          id="bme-setting-region-scoped-objective-enabled"
+                          type="checkbox"
+                        />
+                        <span>Bật trọng số lớp khách quan khu vực</span>
+                      </label>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-character-pov-weight"
+                          >Nhân vật POV Trọng số</label
+                        >
+                        <input
+                          id="bme-setting-recall-character-pov-weight"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="3"
+                          step="0.05"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-user-pov-weight"
+                          >Người dùng POV Trọng số</label
+                        >
+                        <input
+                          id="bme-setting-recall-user-pov-weight"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="3"
+                          step="0.05"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-objective-current-region-weight"
+                          >Trọng số khách quan khu vực hiện tại</label
+                        >
+                        <input
+                          id="bme-setting-recall-objective-current-region-weight"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="3"
+                          step="0.05"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-objective-adjacent-region-weight"
+                          >Trọng số khách quan khu vực lân cận</label
+                        >
+                        <input
+                          id="bme-setting-recall-objective-adjacent-region-weight"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="3"
+                          step="0.05"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-objective-global-weight"
+                          >Trọng số khách quan toàn cục</label
+                        >
+                        <input
+                          id="bme-setting-recall-objective-global-weight"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="3"
+                          step="0.05"
+                        />
+                      </div>
+                      <label
+                        class="bme-inline-checkbox"
+                        for="bme-setting-inject-user-pov-memory"
+                      >
+                        <input
+                          id="bme-setting-inject-user-pov-memory"
+                          type="checkbox"
+                        />
+                        <span>Chèn vào người dùng POV Ký ức</span>
+                      </label>
+                      <label
+                        class="bme-inline-checkbox"
+                        for="bme-setting-inject-objective-global-memory"
+                      >
+                        <input
+                          id="bme-setting-inject-objective-global-memory"
+                          type="checkbox"
+                        />
+                        <span>Chèn vào một lượng nhỏ ký ức khách quan toàn cục</span>
+                      </label>
+                    </div>
+                    <div class="bme-config-subgroup">
+                      <div class="bme-config-subgroup-title">Sửa lệch truy vấn</div>
+                      <div class="bme-config-subgroup-desc">
+                        Để gợi nhớ trong“Vậy sau đó thì sao”“Tại sao anh ấy lại làm như vậy”Trong những câu hỏi truy vấn loại này, cũng có thể mượn ngữ cảnh gần đây để ổn định hơn một chút.
+                      </div>
+                      <label
+                        class="bme-inline-checkbox"
+                        for="bme-setting-recall-context-query-blend-enabled"
+                      >
+                        <input
+                          id="bme-setting-recall-context-query-blend-enabled"
+                          type="checkbox"
+                        />
+                        <span>Bật truy vấn hỗn hợp ngữ cảnh</span>
+                      </label>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-context-assistant-weight"
+                          >Gần đây assistant Trọng số</label
+                        >
+                        <input
+                          id="bme-setting-recall-context-assistant-weight"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="1"
+                          step="0.01"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-context-previous-user-weight"
+                          >Mục trước user Trọng số</label
+                        >
+                        <input
+                          id="bme-setting-recall-context-previous-user-weight"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="1"
+                          step="0.01"
+                        />
+                      </div>
+                      <label
+                        class="bme-inline-checkbox"
+                        for="bme-setting-recall-lexical-boost-enabled"
+                      >
+                        <input
+                          id="bme-setting-recall-lexical-boost-enabled"
+                          type="checkbox"
+                        />
+                        <span>Bật bổ sung điểm khớp văn bản</span>
+                      </label>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-lexical-weight"
+                          >Trọng số bổ sung điểm văn bản</label
+                        >
+                        <input
+                          id="bme-setting-recall-lexical-weight"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="1"
+                          step="0.01"
+                        />
+                      </div>
+                    </div>
+                    <div class="bme-config-subgroup">
+                      <div class="bme-config-subgroup-title">DPP Và tăng cường đồng xuất hiện</div>
+                      <div class="bme-config-subgroup-desc">
+                        Dùng để giảm các ứng viên trùng lặp, và khi cần thiết sẽ đẩy nhẹ các nút liên quan thường xuất hiện cùng nhau.
+                      </div>
+                      <label
+                        class="bme-inline-checkbox"
+                        for="bme-setting-recall-diversity-enabled"
+                      >
+                        <input
+                          id="bme-setting-recall-diversity-enabled"
+                          type="checkbox"
+                        />
+                        <span>Bật DPP Loại bỏ trùng lặp đa dạng</span>
+                      </label>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-dpp-candidate-multiplier"
+                          >DPP Tỷ lệ ứng viên</label
+                        >
+                        <input
+                          id="bme-setting-recall-dpp-candidate-multiplier"
+                          class="bme-config-input"
+                          type="number"
+                          min="1"
+                          max="10"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-dpp-quality-weight"
+                          >DPP Trọng số chất lượng</label
+                        >
+                        <input
+                          id="bme-setting-recall-dpp-quality-weight"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="10"
+                          step="0.1"
+                        />
+                      </div>
+                      <label
+                        class="bme-inline-checkbox"
+                        for="bme-setting-recall-cooccurrence-enabled"
+                      >
+                        <input
+                          id="bme-setting-recall-cooccurrence-enabled"
+                          type="checkbox"
+                        />
+                        <span>Bật tăng cường đồng xuất hiện</span>
+                      </label>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-cooccurrence-scale"
+                          >Hệ số tăng cường đồng xuất hiện</label
+                        >
+                        <input
+                          id="bme-setting-recall-cooccurrence-scale"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="10"
+                          step="0.01"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-cooccurrence-max-neighbors"
+                          >Mỗi điểm neo tăng cường tối đa hàng xóm</label
+                        >
+                        <input
+                          id="bme-setting-recall-cooccurrence-max-neighbors"
+                          class="bme-config-input"
+                          type="number"
+                          min="1"
+                          max="50"
+                        />
+                      </div>
+                    </div>
+                    <div class="bme-config-subgroup">
+                      <div class="bme-config-subgroup-title">Gợi nhớ tín hiệu yếu</div>
+                      <div class="bme-config-subgroup-desc">
+                        Chỉ trong kết nối trực tiếp embedding Và được sử dụng khi cục bộ có đủ vector, dùng để bổ sung các manh mối yếu bị chủ đề chính lấn át.
+                      </div>
+                      <label
+                        class="bme-inline-checkbox"
+                        for="bme-setting-recall-residual-enabled"
+                      >
+                        <input
+                          id="bme-setting-recall-residual-enabled"
+                          type="checkbox"
+                        />
+                        <span>Bật gợi nhớ phần dư tín hiệu yếu</span>
+                      </label>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-residual-basis-max-nodes"
+                          >Giới hạn trên của nút cơ sở ngữ nghĩa</label
+                        >
+                        <input
+                          id="bme-setting-recall-residual-basis-max-nodes"
+                          class="bme-config-input"
+                          type="number"
+                          min="2"
+                          max="64"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-nmf-topics"
+                          >NMF Số lượng chủ đề</label
+                        >
+                        <input
+                          id="bme-setting-recall-nmf-topics"
+                          class="bme-config-input"
+                          type="number"
+                          min="2"
+                          max="64"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-nmf-novelty-threshold"
+                          >Ngưỡng độ mới lạ</label
+                        >
+                        <input
+                          id="bme-setting-recall-nmf-novelty-threshold"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="1"
+                          step="0.01"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-residual-threshold"
+                          >Ngưỡng phần dư</label
+                        >
+                        <input
+                          id="bme-setting-recall-residual-threshold"
+                          class="bme-config-input"
+                          type="number"
+                          min="0"
+                          max="10"
+                          step="0.01"
+                        />
+                      </div>
+                      <div class="bme-config-row">
+                        <label for="bme-setting-recall-residual-top-k"
+                          >Truy xuất lần hai phần dư Top-K</label
+                        >
+                        <input
+                          id="bme-setting-recall-residual-top-k"
+                          class="bme-config-input"
+                          type="number"
+                          min="1"
+                          max="20"
+                        />
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card"
+                  data-guard-settings="recallEnabled"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Chấm điểm hỗn hợp</div>
+                      <div class="bme-config-card-subtitle">
+                        Lớp chấm điểm luôn chạy; bên dưới 3
+                        trọng số cùng quyết định tỷ lệ của khuếch tán biểu đồ, độ tương tự vector và độ quan trọng trong gợi nhớ.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-graph-weight">Trọng số khuếch tán biểu đồ</label>
+                    <input
+                      id="bme-setting-graph-weight"
+                      class="bme-config-input"
+                      type="number"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                    />
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-vector-weight">Trọng số vector</label>
+                    <input
+                      id="bme-setting-vector-weight"
+                      class="bme-config-input"
+                      type="number"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                    />
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-importance-weight"
+                      >Trọng số độ quan trọng</label
+                    >
+                    <input
+                      id="bme-setting-importance-weight"
+                      class="bme-config-input"
+                      type="number"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card bme-stage-card"
+                  data-guard-settings="recallEnabled"
+                  data-stage-toggle-id="bme-setting-recall-llm"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">LLM Gợi nhớ chính xác</div>
+                      <div class="bme-config-card-subtitle">
+                        Kiểm soát xem có bật LLM xếp hạng tinh chỉnh, cũng như truyền cho LLM
+                        số lượng tin nhắn ngữ cảnh, kích thước nhóm ứng viên và giới hạn giữ lại cuối cùng của.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <label
+                    class="bme-inline-checkbox"
+                    for="bme-setting-recall-llm"
+                  >
+                    <input id="bme-setting-recall-llm" type="checkbox" />
+                    <span>Bật LLM Xếp hạng tinh chỉnh</span>
+                  </label>
+                  <div class="bme-config-row bme-stage-param">
+                    <label for="bme-setting-recall-llm-context-messages"
+                      >LLM Số lượng tin nhắn ngữ cảnh xếp hạng tinh chỉnh</label
+                    >
+                    <input
+                      id="bme-setting-recall-llm-context-messages"
+                      class="bme-config-input"
+                      type="number"
+                      min="0"
+                      max="20"
+                    />
+                  </div>
+                  <div class="bme-config-row bme-stage-param">
+                    <label for="bme-setting-recall-llm-candidate-pool"
+                      >LLM Nhóm ứng viên tinh chỉnh</label
+                    >
+                    <input
+                      id="bme-setting-recall-llm-candidate-pool"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="100"
+                    />
+                  </div>
+                  <div class="bme-config-row bme-stage-param">
+                    <label for="bme-setting-recall-max-nodes"
+                      >LLM Giới hạn lựa chọn cuối cùng</label
+                    >
+                    <input
+                      id="bme-setting-recall-max-nodes"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="50"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card"
+                  data-guard-settings="enableConsolidation"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Tích hợp ký ức</div>
+                      <div class="bme-config-card-subtitle">
+                        Kiểm soát quy mô tìm kiếm lân cận và ngưỡng xác định xung đột.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-consolidation-neighbor-count"
+                      >Số lượng lân cận</label
+                    >
+                    <input
+                      id="bme-setting-consolidation-neighbor-count"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="20"
+                    />
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-consolidation-threshold"
+                      >Ngưỡng xác định xung đột</label
+                    >
+                    <input
+                      id="bme-setting-consolidation-threshold"
+                      class="bme-config-input"
+                      type="number"
+                      min="0.5"
+                      max="0.99"
+                      step="0.01"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card"
+                  data-guard-settings="enableSynopsis"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Tóm tắt</div>
+                      <div class="bme-config-card-subtitle">
+                        Kiểm soát chu kỳ tạo nút tóm tắt toàn cục.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-synopsis-every"
+                      >Mỗi N lần trích xuất cập nhật</label
+                    >
+                    <input
+                      id="bme-setting-synopsis-every"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="100"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card"
+                  data-guard-settings="enableSmartTrigger"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Kích hoạt bất ngờ</div>
+                      <div class="bme-config-card-subtitle">
+                        Quy tắc và ngưỡng kích hoạt lượng thông tin cao.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-trigger-patterns"
+                      >Chế độ kích hoạt tùy chỉnh</label
+                    >
+                    <input
+                      id="bme-setting-trigger-patterns"
+                      class="bme-config-input"
+                      type="text"
+                      placeholder="Đột nhiên,Sự thật,Bí mật,Phản bội hoặc Regex"
+                    />
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-smart-trigger-threshold"
+                      >Ngưỡng kích hoạt</label
+                    >
+                    <input
+                      id="bme-setting-smart-trigger-threshold"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="10"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card"
+                  data-guard-settings="enableSleepCycle"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Lãng quên khi ngủ</div>
+                      <div class="bme-config-card-subtitle">
+                        Cấu hình ngưỡng lãng quên và chu kỳ thực thi.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-forget-threshold">Ngưỡng lãng quên</label>
+                    <input
+                      id="bme-setting-forget-threshold"
+                      class="bme-config-input"
+                      type="number"
+                      min="0.1"
+                      max="1"
+                      step="0.05"
+                    />
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-sleep-every">Mỗi N lần trích xuất thực thi</label>
+                    <input
+                      id="bme-setting-sleep-every"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="200"
+                    />
+                  </div>
+                </div>
+
+                <div class="bme-config-card">
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Kích hoạt tự động tích hợp</div>
+                      <div class="bme-config-card-subtitle">
+                        Khi số lượng nút mới thêm trong đợt này không đủ, vẫn sẽ kiểm tra xem có lặp lại nhiều với ký ức cũ hay không; nếu trúng vẫn sẽ tự động tích hợp như thường.
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-consolidation-auto-min-new-nodes"
+                      >Số lượng nút mới thêm tối thiểu</label
+                    >
+                    <input
+                      id="bme-setting-consolidation-auto-min-new-nodes"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="50"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card"
+                  data-guard-settings="enableAutoCompression"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Chu kỳ nén tự động</div>
+                      <div class="bme-config-card-subtitle">
+                        Đếm theo số lần trích xuất; chỉ khi đến điểm chu kỳ mới thử nén tự động.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-compression-every"
+                      >Mỗi N lần trích xuất thử một lần</label
+                    >
+                    <input
+                      id="bme-setting-compression-every"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="500"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card"
+                  data-guard-settings="enableProbRecall"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Gợi nhớ theo xác suất</div>
+                      <div class="bme-config-card-subtitle">
+                        Điều chỉnh xác suất ký ức liên quan yếu được đưa vào gợi nhớ.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-prob-recall-chance">Xác suất kích hoạt</label>
+                    <input
+                      id="bme-setting-prob-recall-chance"
+                      class="bme-config-input"
+                      type="number"
+                      min="0.01"
+                      max="0.5"
+                      step="0.01"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  class="bme-config-card bme-guarded-card"
+                  data-guard-settings="enableReflection"
+                >
+                  <div class="bme-config-card-head">
+                    <div>
+                      <div class="bme-config-card-title">Phản tư</div>
+                      <div class="bme-config-card-subtitle">
+                        Kiểm soát khoảng thời gian tạo nút phản tư tự sự.
+                      </div>
+                    </div>
+                    <div class="bme-config-guard-note">
+                      Tại“Công tắc tính năng”có hiệu lực sau khi bật trong.
+                    </div>
+                  </div>
+                  <div class="bme-config-row">
+                    <label for="bme-setting-reflect-every"
+                      >Mỗi N lần trích xuất tạo</label
+                    >
+                    <input
+                      id="bme-setting-reflect-every"
+                      class="bme-config-input"
+                      type="number"
+                      min="1"
+                      max="200"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="bme-config-section" data-config-section="prompts">
+              <div class="bme-config-section-head">
+                <div class="bme-config-section-kicker">Cài đặt sẵn nhiệm vụ</div>
+                <h3 class="bme-config-section-title">Không gian làm việc cài đặt sẵn nhiệm vụ</h3>
+                <p class="bme-config-section-desc">
+                  Tại đây duy trì cài đặt sẵn độc lập cho mỗi nhiệm vụ, cấu hình thống nhất prompt Điều phối, tham số tạo và quy tắc biểu thức chính quy.
+                </p>
+              </div>
+              <div id="bme-task-profile-workspace" class="bme-task-profile-workspace"></div>
+              <input
+                id="bme-task-profile-import"
+                type="file"
+                accept=".json,application/json"
+                hidden
+              />
+              <input
+                id="bme-task-profile-import-all"
+                type="file"
+                accept=".json,application/json"
+                hidden
+              />
+            </section>
+
+            <section class="bme-config-section" data-config-section="trace">
+              <div class="bme-config-section-head">
+                <div class="bme-config-section-kicker">&#28040;&#24687;&#36861;&#36394;</div>
+                <h3 class="bme-config-section-title">&#36825;&#19968;&#36718;&#21040;&#24213;&#21457;&#20102;&#20160;&#20040;&#65311;</h3>
+                <p class="bme-config-section-desc">
+                  &#29992;&#26356;&#30333;&#35805;&#30340;&#26041;&#24335;&#23637;&#31034;&#26368;&#36817;&#19968;&#27425;&#27880;&#20837;&#20027; AI &#30340;&#20869;&#23481;&#65292;&#20197;&#21450;&#36865;&#21435;&#25552;&#21462;&#27169;&#22411;&#30340;&#23454;&#38469;&#35831;&#27714;&#12290;
+                </p>
+              </div>
+              <div
+                id="bme-message-trace-workspace"
+                class="bme-message-trace-workspace"
+              ></div>
+            </section>
+
+            <section
+              class="bme-config-section"
+              data-config-section="appearance"
+            >
+              <div class="bme-config-section-head">
+                <div class="bme-config-section-kicker">Giao diện bảng điều khiển</div>
+                <h3 class="bme-config-section-title">Đồng bộ chủ đề và giao diện</h3>
+                <p class="bme-config-section-desc">
+                  Lựa chọn chủ đề ở đây sẽ được đồng bộ với lối vào phím tắt bảng màu ở trên cùng, và ngay lập tức làm mới phối màu biểu đồ.
+                </p>
+              </div>
+
+              <div class="bme-config-card">
+                <div class="bme-config-card-head">
+                  <div>
+                    <div class="bme-config-card-title">Chủ đề bảng điều khiển</div>
+                    <div class="bme-config-card-subtitle">
+                      Chọn phong cách bảng điều khiển phù hợp nhất với bầu không khí câu chuyện hiện tại và thói quen đọc.
+                    </div>
+                  </div>
+                </div>
+                <div class="bme-theme-card-grid">
+                  <button
+                    class="bme-theme-card"
+                    data-theme="crimson"
+                    type="button"
+                  >
+                    <span
+                      class="bme-theme-card-swatch"
+                      style="background: #e94560"
+                    ></span>
+                    <span class="bme-theme-card-copy">
+                      <span class="bme-theme-card-title">Tổng hợp đỏ thẫm</span>
+                      <span class="bme-theme-card-desc"
+                        >Độ tương phản cao, nhấn mạnh sự thay đổi và cảm giác cảnh báo.</span
+                      >
+                    </span>
+                    <span class="bme-theme-card-check"
+                      ><i class="fa-solid fa-check"></i
+                    ></span>
+                  </button>
+                  <button
+                    class="bme-theme-card"
+                    data-theme="cyan"
+                    type="button"
+                  >
+                    <span
+                      class="bme-theme-card-swatch"
+                      style="background: #00e5ff"
+                    ></span>
+                    <span class="bme-theme-card-copy">
+                      <span class="bme-theme-card-title">Xanh lam neon</span>
+                      <span class="bme-theme-card-desc"
+                        >Cảm giác kiểm tra bình tĩnh hơn, thích hợp để rà soát trong thời gian dài.</span
+                      >
+                    </span>
+                    <span class="bme-theme-card-check"
+                      ><i class="fa-solid fa-check"></i
+                    ></span>
+                  </button>
+                  <button
+                    class="bme-theme-card"
+                    data-theme="amber"
+                    type="button"
+                  >
+                    <span
+                      class="bme-theme-card-swatch"
+                      style="background: #ffb300"
+                    ></span>
+                    <span class="bme-theme-card-copy">
+                      <span class="bme-theme-card-title">Thiết bị đầu cuối hổ phách</span>
+                      <span class="bme-theme-card-desc"
+                        >Giống thiết bị đầu cuối cổ điển hơn, các tầng đọc ổn định.</span
+                      >
+                    </span>
+                    <span class="bme-theme-card-check"
+                      ><i class="fa-solid fa-check"></i
+                    ></span>
+                  </button>
+                  <button
+                    class="bme-theme-card"
+                    data-theme="violet"
+                    type="button"
+                  >
+                    <span
+                      class="bme-theme-card-swatch"
+                      style="background: #b388ff"
+                    ></span>
+                    <span class="bme-theme-card-copy">
+                      <span class="bme-theme-card-title">Sương mù tím mờ ảo</span>
+                      <span class="bme-theme-card-desc"
+                        >Kết cấu ban đêm mềm mại hơn, thích hợp để duyệt đắm chìm.</span
+                      >
+                    </span>
+                    <span class="bme-theme-card-check"
+                      ><i class="fa-solid fa-check"></i
+                    ></span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="bme-mobile-content"
+        id="bme-mobile-content"
+        style="display: none"
+      ></div>
+    </div>
+
+    <div class="bme-panel-tabbar">
+      <button class="bme-tab-btn active" data-tab="dashboard" type="button">
+        <i class="fa-solid fa-chart-simple"></i>
+        <span>Tổng quan</span>
+      </button>
+      <button class="bme-tab-btn" data-tab="memory" type="button">
+        <i class="fa-solid fa-brain"></i>
+        <span>Ký ức</span>
+      </button>
+      <button class="bme-tab-btn" data-tab="injection" type="button">
+        <i class="fa-solid fa-syringe"></i>
+        <span>Chèn vào</span>
+      </button>
+      <button class="bme-tab-btn" data-tab="actions" type="button">
+        <i class="fa-solid fa-gear"></i>
+        <span>Thao tác</span>
+      </button>
+      <button class="bme-tab-btn" data-tab="config" type="button">
+        <i class="fa-solid fa-sliders"></i>
+        <span>Cấu hình</span>
+      </button>
+    </div>
+  </div>
+</div>

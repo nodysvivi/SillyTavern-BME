@@ -1,0 +1,668 @@
+function getTimerApi(runtime) {
+  const rawSetTimeout =
+    typeof runtime?.setTimeout === "function"
+      ? runtime.setTimeout
+      : globalThis.setTimeout;
+  const rawClearTimeout =
+    typeof runtime?.clearTimeout === "function"
+      ? runtime.clearTimeout
+      : globalThis.clearTimeout;
+
+  return {
+    setTimeout(...args) {
+      return Reflect.apply(rawSetTimeout, globalThis, args);
+    },
+    clearTimeout(...args) {
+      return Reflect.apply(rawClearTimeout, globalThis, args);
+    },
+  };
+}
+
+export function registerBeforeCombinePromptsController(runtime, listener) {
+  const makeFirst = runtime.getEventMakeFirst();
+  if (typeof makeFirst === "function") {
+    return makeFirst(
+      runtime.eventTypes.GENERATE_BEFORE_COMBINE_PROMPTS,
+      listener,
+    );
+  }
+
+  runtime.console.warn("[ST-BME] eventMakeFirst Không khả dụng, quay lại đăng ký sự kiện thông thường");
+  runtime.eventSource.on(
+    runtime.eventTypes.GENERATE_BEFORE_COMBINE_PROMPTS,
+    listener,
+  );
+  return null;
+}
+
+export function registerGenerationAfterCommandsController(runtime, listener) {
+  const makeFirst = runtime.getEventMakeFirst();
+  const eventName = runtime.eventTypes.GENERATION_AFTER_COMMANDS;
+  console.warn("[ST-BME:DIAG] Registering GENERATION_AFTER_COMMANDS:", {
+    eventName,
+    hasMakeFirst: typeof makeFirst === "function",
+    hasListener: typeof listener === "function",
+  });
+  if (typeof makeFirst === "function") {
+    const cleanup = makeFirst(eventName, listener);
+    console.warn("[ST-BME:DIAG] Registered via makeFirst, cleanup:", typeof cleanup);
+    return cleanup;
+  }
+
+  runtime.console.warn(
+    "[ST-BME] eventMakeFirst Không khả dụng, GENERATION_AFTER_COMMANDS quay lại đăng ký sự kiện thông thường",
+  );
+  runtime.eventSource.on(eventName, listener);
+  return null;
+}
+
+export function scheduleSendIntentHookRetryController(runtime, delayMs = 400) {
+  const timers = getTimerApi(runtime);
+  timers.clearTimeout(runtime.getSendIntentHookRetryTimer());
+  const timer = timers.setTimeout(() => {
+    runtime.setSendIntentHookRetryTimer(null);
+    runtime.installSendIntentHooks();
+  }, delayMs);
+  runtime.setSendIntentHookRetryTimer(timer);
+}
+
+export function installSendIntentHooksController(runtime) {
+  for (const cleanup of runtime.consumeSendIntentHookCleanup()) {
+    try {
+      cleanup();
+    } catch (error) {
+      runtime.console.warn("[ST-BME] Dọn dẹp hook ý định gửi thất bại:", error);
+    }
+  }
+
+  const sendButton = runtime.document.getElementById("send_but");
+  const sendTextarea = runtime.document.getElementById("send_textarea");
+
+  if (sendButton) {
+    const captureSendIntent = () => {
+      runtime.recordRecallSendIntent(
+        runtime.getSendTextareaValue(),
+        "send-button",
+      );
+    };
+
+    sendButton.addEventListener("click", captureSendIntent, true);
+    sendButton.addEventListener("pointerup", captureSendIntent, true);
+    sendButton.addEventListener("touchend", captureSendIntent, true);
+    runtime.pushSendIntentHookCleanup(() => {
+      sendButton.removeEventListener("click", captureSendIntent, true);
+      sendButton.removeEventListener("pointerup", captureSendIntent, true);
+      sendButton.removeEventListener("touchend", captureSendIntent, true);
+    });
+  }
+
+  if (sendTextarea) {
+    const captureEnterIntent = (event) => {
+      if (
+        (event.key === "Enter" || event.key === "NumpadEnter") &&
+        !event.shiftKey
+      ) {
+        runtime.recordRecallSendIntent(
+          runtime.getSendTextareaValue(),
+          "textarea-enter",
+        );
+      }
+    };
+
+    sendTextarea.addEventListener("keydown", captureEnterIntent, true);
+    runtime.pushSendIntentHookCleanup(() => {
+      sendTextarea.removeEventListener("keydown", captureEnterIntent, true);
+    });
+  }
+
+  if (!sendButton || !sendTextarea) {
+    runtime.scheduleSendIntentHookRetry();
+  }
+}
+
+export function registerCoreEventHooksController(runtime) {
+  const { eventSource, eventTypes, handlers } = runtime;
+  const registrationState = runtime.getCoreEventBindingState?.() || {};
+
+  if (registrationState.registered) {
+    runtime.console?.warn?.("[ST-BME] Sự kiện cốt lõi đã được đăng ký, bỏ qua liên kết trùng lặp");
+    return registrationState;
+  }
+
+  const cleanups = [];
+  const bind = (eventName, listener) => {
+    if (!eventName || typeof listener !== "function") return;
+    eventSource.on(eventName, listener);
+    if (typeof eventSource.off === "function") {
+      cleanups.push(() => eventSource.off(eventName, listener));
+    } else if (typeof eventSource.removeListener === "function") {
+      cleanups.push(() => eventSource.removeListener(eventName, listener));
+    }
+  };
+
+  bind(eventTypes.CHAT_CHANGED, handlers.onChatChanged);
+  if (eventTypes.CHAT_LOADED) {
+    bind(eventTypes.CHAT_LOADED, handlers.onChatLoaded);
+  }
+  if (eventTypes.MESSAGE_SENT) {
+    bind(eventTypes.MESSAGE_SENT, handlers.onMessageSent);
+  }
+  if (eventTypes.GENERATION_STARTED) {
+    bind(eventTypes.GENERATION_STARTED, handlers.onGenerationStarted);
+  }
+  if (eventTypes.GENERATION_ENDED) {
+    bind(eventTypes.GENERATION_ENDED, handlers.onGenerationEnded);
+  }
+
+  const beforeCombineCleanup = runtime.registerBeforeCombinePrompts(
+    handlers.onBeforeCombinePrompts,
+  );
+  if (typeof beforeCombineCleanup === "function") {
+    cleanups.push(beforeCombineCleanup);
+  }
+
+  const afterCommandsCleanup = runtime.registerGenerationAfterCommands(
+    handlers.onGenerationAfterCommands,
+  );
+  if (typeof afterCommandsCleanup === "function") {
+    cleanups.push(afterCommandsCleanup);
+  }
+
+  bind(eventTypes.MESSAGE_RECEIVED, handlers.onMessageReceived);
+  bind(eventTypes.MESSAGE_DELETED, handlers.onMessageDeleted);
+  bind(eventTypes.MESSAGE_EDITED, handlers.onMessageEdited);
+  bind(eventTypes.MESSAGE_SWIPED, handlers.onMessageSwiped);
+  if (eventTypes.MESSAGE_UPDATED) {
+    bind(eventTypes.MESSAGE_UPDATED, handlers.onMessageEdited);
+  }
+  if (eventTypes.USER_MESSAGE_RENDERED) {
+    bind(eventTypes.USER_MESSAGE_RENDERED, handlers.onUserMessageRendered);
+  }
+  if (eventTypes.CHARACTER_MESSAGE_RENDERED) {
+    bind(
+      eventTypes.CHARACTER_MESSAGE_RENDERED,
+      handlers.onCharacterMessageRendered,
+    );
+  }
+
+  const nextState = {
+    registered: true,
+    cleanups,
+    registeredAt: Date.now(),
+  };
+  runtime.setCoreEventBindingState?.(nextState);
+  return nextState;
+}
+
+export function onChatChangedController(runtime) {
+  const timers = getTimerApi(runtime);
+  runtime.clearPendingHistoryMutationChecks();
+  timers.clearTimeout(runtime.getPendingHistoryRecoveryTimer());
+  runtime.setPendingHistoryRecoveryTimer(null);
+  runtime.setPendingHistoryRecoveryTrigger("");
+  runtime.clearPendingAutoExtraction?.();
+  runtime.clearPendingGraphLoadRetry();
+  runtime.setSkipBeforeCombineRecallUntil(0);
+  runtime.setLastPreGenerationRecallKey("");
+  runtime.setLastPreGenerationRecallAt(0);
+  runtime.clearGenerationRecallTransactionsForChat("", { clearAll: true });
+  runtime.abortAllRunningStages();
+  runtime.dismissAllStageNotices();
+  runtime.syncGraphLoadFromLiveContext({
+    source: "chat-changed",
+    force: true,
+  });
+  runtime.clearInjectionState();
+  runtime.clearRecallInputTracking();
+  runtime.installSendIntentHooks();
+  runtime.refreshPersistedRecallMessageUi?.();
+}
+
+export function onChatLoadedController(runtime) {
+  runtime.syncGraphLoadFromLiveContext({
+    source: "chat-loaded",
+  });
+  runtime.refreshPersistedRecallMessageUi?.();
+}
+
+export function onMessageSentController(runtime, messageId) {
+  const context = runtime.getContext();
+  const chat = context?.chat;
+  const normalizedMessageId =
+    messageId === null || messageId === undefined || messageId === ""
+      ? null
+      : Number(messageId);
+  let resolvedMessageId = Number.isFinite(normalizedMessageId)
+    ? normalizedMessageId
+    : null;
+  let message =
+    Array.isArray(chat) && Number.isFinite(resolvedMessageId)
+      ? chat[resolvedMessageId]
+      : null;
+
+  if (!message?.is_user && Array.isArray(chat)) {
+    for (let index = chat.length - 1; index >= 0; index--) {
+      if (!chat[index]?.is_user) continue;
+      resolvedMessageId = index;
+      message = chat[index];
+      break;
+    }
+  }
+
+  if (!message?.is_user) return;
+  runtime.recordRecallSentUserMessage(
+    resolvedMessageId,
+    message.mes || "",
+  );
+  runtime.refreshPersistedRecallMessageUi?.();
+}
+
+export function onUserMessageRenderedController(runtime, messageId = null) {
+  // MESSAGE_SENT Sớm hơn thực tế DOM gắn kết; ở đây đợi máy chủ xác nhận user Sau khi kết xuất tầng hoàn tất, 
+  // bổ sung thêm một lần nữa Recall Card làm mới, tránh“tầng hiện tại không có thẻ, đến tầng tiếp theo mới được bổ sung”。
+  runtime.refreshPersistedRecallMessageUi?.(40);
+  return {
+    messageId: Number.isFinite(Number(messageId)) ? Number(messageId) : null,
+    refreshed: true,
+    source: "user-message-rendered",
+  };
+}
+
+export function onCharacterMessageRenderedController(
+  runtime,
+  messageId = null,
+  type = "",
+) {
+  runtime.refreshPersistedRecallMessageUi?.(80);
+  return {
+    messageId: Number.isFinite(Number(messageId)) ? Number(messageId) : null,
+    type: String(type || ""),
+    refreshed: true,
+    source: "character-message-rendered",
+  };
+}
+
+export function onGenerationStartedController(
+  runtime,
+  type,
+  params = {},
+  dryRun = false,
+) {
+  if (dryRun) {
+    runtime.markDryRunPromptPreview?.();
+    return null;
+  }
+  runtime.clearDryRunPromptPreview?.();
+  if (params?.automatic_trigger || params?.quiet_prompt) return null;
+
+  const generationType = String(type || "normal").trim() || "normal";
+  if (generationType !== "normal") return null;
+
+  const pendingSendIntent = runtime.getPendingRecallSendIntent?.();
+  const pendingIntentText = runtime.isFreshRecallInputRecord?.(
+    pendingSendIntent,
+  )
+    ? pendingSendIntent.text
+    : "";
+  const textareaText =
+    typeof runtime.getSendTextareaValue === "function"
+      ? runtime.getSendTextareaValue()
+      : "";
+  const snapshotText =
+    runtime.normalizeRecallInputText?.(pendingIntentText || textareaText) || "";
+
+  if (!snapshotText) return null;
+  return runtime.freezeHostGenerationInputSnapshot(
+    snapshotText,
+    pendingIntentText
+      ? "generation-started-send-intent"
+      : "generation-started-textarea",
+  );
+}
+
+export function onMessageDeletedController(
+  runtime,
+  chatLengthOrMessageId,
+  meta = null,
+) {
+  runtime.invalidateRecallAfterHistoryMutation("Tin nhắn đã bị xóa");
+  runtime.scheduleHistoryMutationRecheck(
+    "message-deleted",
+    chatLengthOrMessageId,
+    meta,
+  );
+  runtime.refreshPersistedRecallMessageUi?.();
+}
+
+export function onMessageEditedController(runtime, messageId, meta = null) {
+  runtime.invalidateRecallAfterHistoryMutation("Tin nhắn đã được chỉnh sửa");
+  runtime.scheduleHistoryMutationRecheck("message-edited", messageId, meta);
+  runtime.refreshPersistedRecallMessageUi?.();
+}
+
+export async function onMessageSwipedController(runtime, messageId, meta = null) {
+  runtime.invalidateRecallAfterHistoryMutation("Đã chuyển tầng swipe");
+  const parsedFloor = Number(messageId);
+  const fromFloor = Number.isFinite(parsedFloor) ? parsedFloor : undefined;
+  let result = {
+    success: false,
+    rollbackPerformed: false,
+    extractionTriggered: false,
+    requestedFloor: fromFloor ?? null,
+    effectiveFromFloor: null,
+    recoveryPath: "reroll-handler-unavailable",
+    affectedBatchCount: 0,
+    error: "swipe reroll handler unavailable",
+  };
+
+  if (typeof runtime.onReroll === "function") {
+    try {
+      result = await runtime.onReroll({ fromFloor, meta });
+    } catch (error) {
+      runtime.console?.error?.("[ST-BME] swipe reroll failed:", error);
+      result = {
+        success: false,
+        rollbackPerformed: false,
+        extractionTriggered: false,
+        requestedFloor: fromFloor ?? null,
+        effectiveFromFloor: null,
+        recoveryPath: "reroll-threw",
+        affectedBatchCount: 0,
+        error: error?.message || String(error) || "swipe reroll failed",
+      };
+    }
+  } else {
+    runtime.console?.warn?.(
+      "[ST-BME] MESSAGE_SWIPED missing onReroll; skip generic history recovery fallback.",
+      { messageId, meta },
+    );
+  }
+  runtime.refreshPersistedRecallMessageUi?.();
+  return result;
+}
+
+export async function onGenerationAfterCommandsController(
+  runtime,
+  type,
+  params = {},
+  dryRun = false,
+) {
+  console.warn("[ST-BME:DIAG] GENERATION_AFTER_COMMANDS fired", { type, dryRun, paramsKeys: Object.keys(params || {}) });
+  if (dryRun) {
+    console.warn("[ST-BME:DIAG] EXIT: dryRun=true");
+    return;
+  }
+
+  const generationType = String(type || "normal").trim() || "normal";
+  const frozenInputSnapshot =
+    generationType === "normal"
+      ? runtime.consumeHostGenerationInputSnapshot?.({ preserve: true }) ||
+        runtime.consumeHostGenerationInputSnapshot?.()
+      : null;
+  console.warn("[ST-BME:DIAG] frozenInputSnapshot:", frozenInputSnapshot?.text ? `"${frozenInputSnapshot.text.slice(0,50)}"` : "(empty)", "fresh:", !!frozenInputSnapshot?.at);
+
+  const context = runtime.getContext();
+  const chat = context?.chat;
+  console.warn("[ST-BME:DIAG] chat length:", chat?.length, "last msg:", chat?.length ? { is_user: chat[chat.length-1]?.is_user, mes: (chat[chat.length-1]?.mes||"").slice(0,50) } : "(no chat)");
+
+  const recallOptions = runtime.buildGenerationAfterCommandsRecallInput(
+    type,
+    {
+      ...params,
+      frozenInputSnapshot,
+    },
+    chat,
+  );
+  if (!recallOptions) {
+    console.warn("[ST-BME:DIAG] EXIT: buildGenerationAfterCommandsRecallInput returned null");
+    return;
+  }
+  console.warn("[ST-BME:DIAG] recallOptions:", { generationType: recallOptions.generationType, overrideUserMessage: recallOptions.overrideUserMessage?.slice(0,50), overrideSource: recallOptions.overrideSource, targetIdx: recallOptions.targetUserMessageIndex });
+
+  const recallContext = runtime.createGenerationRecallContext({
+    hookName: "GENERATION_AFTER_COMMANDS",
+    generationType,
+    recallOptions,
+  });
+  if (!recallContext.shouldRun && !recallContext.transaction) {
+    console.warn("[ST-BME:DIAG] EXIT: shouldRun=false, "no transaction. guardReason":", recallContext.guardReason);
+    return;
+  }
+  console.warn("[ST-BME:DIAG] recallContext:", { shouldRun: recallContext.shouldRun, guardReason: recallContext.guardReason, transactionId: recallContext.transaction?.id });
+
+  const runtimeRecallOptions =
+    recallContext.recallOptions || recallOptions || {};
+  const deliveryMode =
+    runtime.resolveGenerationRecallDeliveryMode?.(
+      recallContext.hookName,
+      recallContext.generationType,
+      runtimeRecallOptions,
+    ) || "immediate";
+  let recallResult = runtime.getGenerationRecallTransactionResult?.(
+    recallContext.transaction,
+  );
+  console.warn("[ST-BME:DIAG] deliveryMode:", deliveryMode, "shouldRun:", recallContext.shouldRun);
+
+  if (recallContext.shouldRun) {
+    runtime.markGenerationRecallTransactionHookState(
+      recallContext.transaction,
+      recallContext.hookName,
+      "running",
+    );
+    if (deliveryMode === "deferred") {
+      runtime.clearLiveRecallInjectionPromptForRewrite?.();
+    }
+    console.warn("[ST-BME:DIAG] >>> Starting runRecall...");
+    recallResult = await runtime.runRecall({
+      ...runtimeRecallOptions,
+      deliveryMode,
+      recallKey: recallContext.recallKey,
+      hookName: recallContext.hookName,
+      signal: params?.signal,
+    });
+    console.warn("[ST-BME:DIAG] <<< runRecall finished:", { status: recallResult?.status, ok: recallResult?.ok, reason: recallResult?.reason, injectionText: recallResult?.injectionText?.slice(0,80) });
+    runtime.storeGenerationRecallTransactionResult?.(
+      recallContext.transaction,
+      recallResult,
+      {
+        hookName: recallContext.hookName,
+        deliveryMode,
+      },
+    );
+
+    runtime.markGenerationRecallTransactionHookState(
+      recallContext.transaction,
+      recallContext.hookName,
+      runtime.getGenerationRecallHookStateFromResult(recallResult),
+    );
+  }
+
+  // immediate Trong chế độ, runRecall → applyRecallInjection nội bộ đã thông qua
+  // setExtensionPrompt đã hoàn tất chèn vào, tại đây trực tiếp trả về kết quả gợi nhớ.
+  // Tiếp theo GENERATE_BEFORE_COMBINE_PROMPTS giai đoạn sẽ thông qua
+  // applyFinalRecallInjectionForGeneration làm deferred rewrite dự phòng.
+  if (deliveryMode === "immediate") {
+    runtime.ensurePersistedRecallRecordForGeneration?.({
+      generationType: recallContext.generationType,
+      recallResult,
+      transaction: recallContext.transaction,
+      recallOptions: runtimeRecallOptions,
+      hookName: recallContext.hookName,
+    });
+    // immediate Đường dẫn thường sẽ ở trong runRecall hoàn tất lưu trữ vĩnh viễn; nếu lúc đó user tầng vẫn chưa ổn định, 
+    // việc ghi bổ sung dự phòng ở trên sẽ mang fresh recall liên kết về cuối cùng user tầng.
+    // Ở đây bổ sung thêm một lần nữa UI làm mới, tránh việc phải đợi đến khi chỉnh sửa tin nhắn/sau khi khôi phục lịch sử mới nhìn thấy Recall Card。
+    runtime.refreshPersistedRecallMessageUi?.();
+    console.warn("[ST-BME:DIAG] DONE: immediate mode, injection via setExtensionPrompt in runRecall");
+    return recallResult;
+  }
+
+  return runtime.applyFinalRecallInjectionForGeneration({
+    generationType: recallContext.generationType,
+    freshRecallResult: recallResult,
+    transaction: recallContext.transaction,
+    hookName: recallContext.hookName,
+  });
+}
+
+export async function onBeforeCombinePromptsController(
+  runtime,
+  promptData = null,
+) {
+  if (runtime.consumeDryRunPromptPreview?.()) {
+    return {
+      skipped: true,
+      reason: "dry-run-preview",
+    };
+  }
+
+  const frozenInputSnapshot =
+    runtime.consumeHostGenerationInputSnapshot?.() ||
+    runtime.getPendingHostGenerationInputSnapshot?.() ||
+    runtime.createRecallInputRecord?.() ||
+    {};
+  const context = runtime.getContext();
+  const chat = context?.chat;
+  const recallOptions =
+    runtime.buildNormalGenerationRecallInput(chat, {
+      frozenInputSnapshot,
+    }) ||
+    runtime.buildHistoryGenerationRecallInput(chat) ||
+    {};
+  const recallContext = runtime.createGenerationRecallContext({
+    hookName: "GENERATE_BEFORE_COMBINE_PROMPTS",
+    generationType: "normal",
+    recallOptions,
+  });
+  if (!recallContext.shouldRun && !recallContext.transaction) {
+    return;
+  }
+
+  const runtimeRecallOptions =
+    recallContext.recallOptions || recallOptions || {};
+  const deliveryMode =
+    runtime.resolveGenerationRecallDeliveryMode?.(
+      recallContext.hookName,
+      recallContext.generationType,
+      runtimeRecallOptions,
+    ) || "deferred";
+  let recallResult = runtime.getGenerationRecallTransactionResult?.(
+    recallContext.transaction,
+  );
+
+  if (recallContext.shouldRun) {
+    runtime.markGenerationRecallTransactionHookState(
+      recallContext.transaction,
+      recallContext.hookName,
+      "running",
+    );
+    if (deliveryMode === "deferred") {
+      runtime.clearLiveRecallInjectionPromptForRewrite?.();
+    }
+    recallResult = await runtime.runRecall({
+      ...runtimeRecallOptions,
+      deliveryMode,
+      recallKey: recallContext.recallKey,
+      hookName: recallContext.hookName,
+    });
+    runtime.storeGenerationRecallTransactionResult?.(
+      recallContext.transaction,
+      recallResult,
+      {
+        hookName: recallContext.hookName,
+        deliveryMode,
+      },
+    );
+    runtime.markGenerationRecallTransactionHookState(
+      recallContext.transaction,
+      recallContext.hookName,
+      runtime.getGenerationRecallHookStateFromResult(recallResult),
+    );
+  }
+
+  return runtime.applyFinalRecallInjectionForGeneration({
+    generationType: recallContext.generationType,
+    freshRecallResult: recallResult,
+    transaction: recallContext.transaction,
+    promptData,
+    hookName: recallContext.hookName,
+  });
+}
+
+export function onMessageReceivedController(
+  runtime,
+  messageId = null,
+  _type = "",
+) {
+  const enqueueMicrotask =
+    typeof globalThis.queueMicrotask === "function"
+        ? globalThis.queueMicrotask.bind(globalThis)
+      : typeof runtime.queueMicrotask === "function"
+        ? (task) => Reflect.apply(runtime.queueMicrotask, globalThis, [task])
+        : (task) => Promise.resolve().then(task);
+  const persistenceState = runtime.getGraphPersistenceState?.() || {};
+  const loadState = persistenceState.loadState || "";
+  const dbReady =
+    persistenceState.dbReady ??
+    (loadState === "loaded" || loadState === "empty-confirmed");
+  if (
+    !dbReady ||
+    loadState === "loading" ||
+    loadState === "shadow-restored" ||
+    loadState === "blocked"
+  ) {
+    runtime.syncGraphLoadFromLiveContext?.({
+      source: "message-received-reconcile",
+    });
+  }
+
+  if (runtime.getCurrentGraph()) {
+    if (
+      runtime.getGraphPersistenceState()?.pendingPersist &&
+      runtime.isGraphMetadataWriteAllowed()
+    ) {
+      runtime.maybeFlushQueuedGraphPersist("message-received-pending-flush");
+    }
+  }
+
+  const pendingRecallSendIntent = runtime.getPendingRecallSendIntent();
+  if (
+    pendingRecallSendIntent?.text &&
+    !runtime.isFreshRecallInputRecord(pendingRecallSendIntent)
+  ) {
+    runtime.setPendingRecallSendIntent(runtime.createRecallInputRecord());
+  }
+
+  const context = runtime.getContext();
+  const chat = context?.chat;
+  const receivedMessage =
+    Array.isArray(chat) && Number.isFinite(Number(messageId))
+      ? chat[Number(messageId)]
+      : null;
+  const lastMessage =
+    Array.isArray(chat) && chat.length > 0 ? chat[chat.length - 1] : null;
+  const targetMessage = runtime.isAssistantChatMessage(receivedMessage)
+    ? receivedMessage
+    : lastMessage;
+
+  if (runtime.isAssistantChatMessage(targetMessage)) {
+    runtime.console?.debug?.(
+      "[ST-BME] assistant message received, queueing auto extraction",
+      {
+        messageId: Number.isFinite(Number(messageId)) ? Number(messageId) : null,
+        chatLength: Array.isArray(chat) ? chat.length : 0,
+        loadState,
+        dbReady,
+      },
+    );
+    enqueueMicrotask(() => {
+      void runtime.runExtraction().catch((error) => {
+        runtime.console.error("[ST-BME] Trích xuất tự động không đồng bộ thất bại:", error);
+        runtime.notifyExtractionIssue(
+          error?.message || String(error) || "Trích xuất tự động thất bại",
+        );
+      });
+    });
+  }
+  runtime.refreshPersistedRecallMessageUi?.();
+}
